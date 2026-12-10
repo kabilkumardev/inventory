@@ -1,0 +1,76 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-jkcs_ms}
+      MYSQL_USER: ${DB_USER:-jkcs}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-jkcs_dev_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-jkcs_dev_root_password}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./jkcs-ms
+    command: ["npm", "run", "db:migrate"]
+    environment: &api-environment
+      NODE_ENV: production
+      PORT: 4000
+      CORS_ORIGINS: http://localhost:8080
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-jkcs_ms}
+      DB_USER: ${DB_USER:-jkcs}
+      DB_PASSWORD: ${DB_PASSWORD:-jkcs_dev_password}
+      DB_SSL: "true"
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-deploy}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@jkcs.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./jkcs-ms
+    environment: *api-environment
+    ports:
+      - "4000:4000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/api/docs.json').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./inventroy
+      args:
+        VITE_API_BASE_URL: http://localhost:4000/api/v1
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
