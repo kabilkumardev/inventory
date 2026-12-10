@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+coverage/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+package-lock.json
+docs/*.pdf
