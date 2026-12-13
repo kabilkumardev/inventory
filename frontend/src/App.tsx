@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import AdminSidebar from './components/AdminSidebar'
+import Barcode from './components/Barcode'
 import BarcodeLabelsModal from './components/BarcodeLabelsModal'
 import ProductCard from './components/ProductCard'
 import ProductEditorModal from './components/ProductEditorModal'
@@ -728,7 +729,7 @@ function App() {
             <h2>{lastScan.product.name}</h2><div className="muted">{lastScan.product.brand} · {lastScan.product.type} · {lastScan.product.sub}</div>
             <div>{labelVariant(lastScan.variant)} · <b>{money(lastScan.product.price)}</b></div>
             <div className="stock-change"><span className="muted">{lastScan.before}</span><span>→</span><b>{lastScan.after}</b><span className="muted small">in stock</span><StatusPill product={lastScan.product} variant={lastScan.variant} /></div>
-          </div><code>{lastScan.variant.barcode}</code>
+          </div><Barcode value={lastScan.variant.barcode} height={50} />
         </div>
       )}</div>
       <div className="card"><h3>No scanner? Simulate a scan</h3><div className="chips">{samples.map(({ product, variant }) => <button key={variant.id} className="chip" onClick={() => handleScan(variant.barcode)}><code>{variant.barcode}</code> <span className="small muted">{product.name} · {variant.size}</span></button>)}</div></div>
