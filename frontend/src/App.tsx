@@ -1,15 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import AdminSidebar from './components/AdminSidebar'
-import BarcodeLabelsModal from './components/BarcodeLabelsModal'
-import ProductCard from './components/ProductCard'
-import ProductEditorModal from './components/ProductEditorModal'
-import ProductIllustration from './components/ProductIllustration'
-import StockCountInput from './components/StockCountInput'
+import type { StoreDetailSelection } from './components/store/StoreProductDetail'
 import useBarcodeScanner from './hooks/useBarcodeScanner'
-import { colorFor } from './data/seedData'
 import useInventory from './hooks/useInventory'
 import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
+import { labelVariant } from './utils/inventory'
 import {
   ApiError,
   apiErrorMessage,
@@ -38,11 +34,16 @@ import {
 } from './services/inventoryApi'
 import './App.css'
 
-const STORE_NAME = 'Jaya Krishna'
-const money = (amount: number) => `₹${Number(amount || 0).toLocaleString('en-IN')}`
-const labelVariant = (variant: Variant) => [variant.size, variant.color, variant.material].filter(Boolean).join(' / ')
-const totalStock = (product: Product) => product.variants.reduce((total, variant) => total + variant.stock, 0)
-const isLow = (product: Product, variant: Variant) => variant.stock <= (variant.lowStockThreshold ?? product.lowAt)
+const BarcodeLabelsModal = lazy(() => import('./components/BarcodeLabelsModal'))
+const ProductEditorModal = lazy(() => import('./components/ProductEditorModal'))
+const AdminDashboardPage = lazy(() => import('./components/admin/AdminDashboardPage'))
+const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPage'))
+const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
+const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
+const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
+const LoginPage = lazy(() => import('./components/LoginPage'))
+const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
+const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
 const routes = [
   ['dashboard', 'Dashboard'],
   ['products', 'Product Management'],
@@ -55,26 +56,6 @@ interface ToastMessage {
   id: number
   message: string
   kind: 'ok' | 'bad' | ''
-}
-
-interface DetailSelection {
-  color: string
-  size: string
-  material: string
-}
-
-function getAge(timestamp: number): string {
-  const seconds = (Date.now() - timestamp) / 1000
-  if (seconds < 60) return 'just now'
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
-  return `${Math.floor(seconds / 86400)}d ago`
-}
-
-function StatusPill({ product, variant }: { product: Product; variant: Variant }) {
-  const status = variant.stock === 0 ? 'Out of stock' : isLow(product, variant) ? 'Low stock' : 'In stock'
-  const kind = variant.stock === 0 ? 'bad' : isLow(product, variant) ? 'warn' : 'ok'
-  return <span className={`pill ${kind}`}>{status}</span>
 }
 
 function playScanBeep(success: boolean): void {
@@ -141,7 +122,7 @@ function App() {
   const [storeQuery, setStoreQuery] = useState('')
   const [storeSort, setStoreSort] = useState('featured')
   const [bag, setBag] = useState(0)
-  const [selection, setSelection] = useState<Record<string, DetailSelection>>({})
+  const [selection, setSelection] = useState<Record<string, StoreDetailSelection>>({})
   const [quantity, setQuantity] = useState(1)
   const [masterInputs, setMasterInputs] = useState<Record<string, string>>({})
   const [storeFiltersReady, setStoreFiltersReady] = useState(false)
@@ -532,317 +513,137 @@ function App() {
     }
   }
 
-  const StoreHeader = ({ active = storeCategory }: { active?: string }) => (
-    <header className="store-head"><div className="in">
-      <a href="#/store" className="brand" onClick={() => setStoreCategory('All')}><div className="logo-mark">JK</div><b>{STORE_NAME}</b></a>
-      <nav className="store-nav">{['All', ...storeCategories.map((category) => category.name)].map((type) => (
-        <a key={type} href="#/store" className={active === type ? 'active' : ''} onClick={() => setStoreCategory(type)}>{type === 'All' ? 'All products' : type}</a>
-      ))}</nav>
-      <div className="grow" /><span className="bag">Bag ({bag})</span><a className="btn sm" href="#/login">Admin</a>
-    </div></header>
-  )
-
-  const renderStore = () => (
-    <>
-      <StoreHeader />
-      <main className="store">
-        <section className="hero"><h1>{storeCategory === 'All' ? 'New season, every day' : storeCategory}</h1><p className="muted">Sarees, shirts, t-shirts and pants from the brands you love.</p></section>
-        <div className="store-tools">
-          <div className="chips">{['All', ...storeCategories.map((category) => category.name)].map((type) => <button key={type} className={`chip ${storeCategory === type ? 'active' : ''}`} onClick={() => setStoreCategory(type)}>{type}</button>)}</div>
-          <div className="tools-right">
-            <input aria-label="Search products" placeholder="Search products" value={storeQuery} onChange={(event) => setStoreQuery(event.target.value)} />
-            <select aria-label="Filter by brand" value={storeBrand} onChange={(event) => setStoreBrand(event.target.value)}>
-              {['All', ...storeBrands.map((brand) => brand.name)].map((item) => <option key={item} value={item}>{item === 'All' ? 'All brands' : item}</option>)}
-            </select>
-            <select aria-label="Sort products" value={storeSort} onChange={(event) => setStoreSort(event.target.value)}>
-              <option value="featured">Featured</option><option value="popular">Most popular</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option>
-            </select>
-          </div>
-        </div>
-        {storeError ? <div className="scan-err">{storeError}</div> : null}
-        <div className="pgrid">{storeLoading ? <div className="empty" style={{ gridColumn: '1 / -1' }}>Loading products…</div>
-          : storeProducts.length ? storeProducts.map((product) => <ProductCard key={product.id} product={product} onOpen={(item) => { window.location.hash = `#/store/p/${item.id}` }} />)
-            : <div className="empty" style={{ gridColumn: '1 / -1' }}>No products match your filters.</div>}</div>
-      </main>
-      <footer className="store-foot">© {new Date().getFullYear()} {STORE_NAME}</footer>
-    </>
-  )
-
-  const renderDetail = (productId: string) => {
-    const product = storeProduct
-    if (storeDetailLoading) return <><StoreHeader /><main className="store"><div className="empty">Loading product…</div></main></>
-    if (storeDetailError) return <><StoreHeader /><main className="store"><div className="scan-err">{storeDetailError}</div><a href="#/store">Back to store</a></main></>
-    if (!product || product.id !== productId) return <><StoreHeader /><main className="store"><div className="empty">Product not found. <a href="#/store">Back to store</a></div></main></>
-    const active = selection[product.id]
-    const initial = product.variants.find((variant) => variant.stock > 0) || product.variants[0]
-    const selectedVariant = product.variants.find((variant) => variant.color === active?.color && variant.size === active?.size && variant.material === active?.material) || initial
-    if (!selectedVariant) return null
-    const colors = [...new Set(product.variants.map((variant) => variant.color))]
-    const sizes = [...new Set(product.variants.map((variant) => variant.size))]
-    const materials = [...new Set(product.variants.map((variant) => variant.material))]
-    const related = product.relatedProducts || []
-    const choose = (key: keyof DetailSelection, value: string) => {
-      const next = { color: selectedVariant.color, size: selectedVariant.size, material: selectedVariant.material, [key]: value }
-      const exact = product.variants.find((variant) => variant.color === next.color && variant.size === next.size && variant.material === next.material)
-      const fallback = product.variants.find((variant) => variant[key] === value && (key === 'color' || variant.color === selectedVariant.color))
-        || product.variants.find((variant) => variant[key] === value)
-      const variant = exact || fallback
-      if (variant) setSelection((current) => ({ ...current, [product.id]: { color: variant.color, size: variant.size, material: variant.material } }))
-      setQuantity(1)
-    }
-    return (
-      <>
-        <StoreHeader active={product.type} />
-        <main className="store">
-          <nav className="crumbs"><a href="#/store" onClick={() => setStoreCategory('All')}>Store</a> / <a href="#/store" onClick={() => setStoreCategory(product.type)}>{product.type}</a> / {product.name}</nav>
-          <div className="detail">
-            <div className="gallery"><div className="img"><ProductIllustration type={product.type} color={selectedVariant.color} /></div></div>
-            <div className="dinfo">
-              <div className="muted">{product.brand}</div><h1>{product.name}</h1><div className="muted">{product.type} · {product.sub}</div>
-              <div className="price">{money(selectedVariant.sellingPrice ?? product.price)} <span className="muted small" style={{ fontWeight: 400 }}>incl. of all taxes</span></div>
-              <div className="opt"><div className="opt-l">Colour: <b>{selectedVariant.color}</b></div><div className="chips">{colors.map((color) => (
-                <button key={color} className={`swatch ${selectedVariant.color === color ? 'active' : ''}`} style={{ background: colorFor(color) }} title={color} aria-label={color} onClick={() => choose('color', color)} />
-              ))}</div></div>
-              <div className="opt"><div className="opt-l">Size: <b>{selectedVariant.size}</b></div><div className="chips">{sizes.map((size) => {
-                const available = product.variants.some((variant) => variant.color === selectedVariant.color && variant.size === size)
-                return <button key={size} className={`chip ${selectedVariant.size === size ? 'active' : ''} ${available ? '' : 'na'}`} onClick={() => choose('size', size)}>{size}</button>
-              })}</div></div>
-              <div className="opt"><div className="opt-l">Material: <b>{selectedVariant.material}</b></div><div className="chips">{materials.map((material) => {
-                const available = product.variants.some((variant) => variant.color === selectedVariant.color && variant.size === selectedVariant.size && variant.material === material)
-                return <button key={material} className={`chip ${selectedVariant.material === material ? 'active' : ''} ${available ? '' : 'na'}`} onClick={() => choose('material', material)}>{material}</button>
-              })}</div></div>
-              <div>{selectedVariant.stock === 0 ? <span className="pill bad">Out of stock</span> : isLow(product, selectedVariant) ? <span className="pill warn">Hurry — only {selectedVariant.stock} left</span> : <span className="pill ok">In stock</span>}</div>
-              <div className="buy"><div className="stepper"><button aria-label="Less" onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button><input value={quantity} readOnly aria-label="Quantity" /><button aria-label="More" onClick={() => setQuantity((value) => Math.min(selectedVariant.stock, value + 1))}>+</button></div>
-                <button className="btn primary lg" disabled={selectedVariant.stock === 0} onClick={() => { setBag((value) => value + quantity); notify(`Added ${quantity} × ${product.name} (${labelVariant(selectedVariant)}) to bag`, 'ok') }}>Add to bag</button></div>
-              <p>{product.desc}</p>
-              <table className="specs"><tbody><tr><th>Product type</th><td>{product.type}</td></tr><tr><th>Brand</th><td>{product.brand}</td></tr>
-                <tr><th>Sub category</th><td>{product.sub}</td></tr><tr><th>Size</th><td>{selectedVariant.size} <span className="muted small">({product.sizeSystem})</span></td></tr>
-                <tr><th>Material</th><td>{selectedVariant.material}</td></tr><tr><th>SKU / Barcode</th><td><code>{selectedVariant.barcode}</code></td></tr></tbody></table>
-            </div>
-          </div>
-          <h2>You may also like</h2><div className="pgrid">{related.map((item) => <ProductCard key={item.id} product={item} onOpen={(next) => { window.location.hash = `#/store/p/${next.id}` }} />)}</div>
-        </main>
-        <footer className="store-foot">© {new Date().getFullYear()} {STORE_NAME}</footer>
-      </>
-    )
-  }
-
-  const renderLogin = () => (
-    <div className="login-wrap"><div className="card login">
-      <div className="brand"><div className="logo-mark">JK</div><div><b>{STORE_NAME}</b><div className="muted small">Inventory Admin Panel</div></div></div>
-      <h2>Sign in</h2>
-      <form onSubmit={async (event) => {
-        event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        const email = String(data.get('email')).trim().toLowerCase()
-        setLoginLoading(true)
-        setLoginError('')
-        try {
-          const response = await apiRequest<{ token: string; user: ApiUser }>('/auth/login', {
-            method: 'POST',
-            body: { email, password: String(data.get('password')) },
-            authenticated: false,
-          })
-          setAuthToken(response.token)
-          setUser(response.user)
-          setSession(true)
-          window.location.hash = '#/admin/dashboard'
-        } catch (error) {
-          setLoginError(apiErrorMessage(error))
-        } finally {
-          setLoginLoading(false)
-        }
-      }}>
-        <label>Email<input type="email" name="email" required placeholder="you@store.com" autoComplete="username" /></label>
-        <label>Password<input type="password" name="password" required placeholder="••••••••" autoComplete="current-password" /></label>
-        <button className="btn primary block" disabled={loginLoading}>{loginLoading ? 'Signing in…' : 'Sign in'}</button><div className="err">{loginError}</div>
-      </form>
-      <div className="hint">Demo login — <b>admin@jkcs.local</b> / <b>Admin@123</b></div>
-      <a href="#/store">→ Visit the customer store</a>
-    </div></div>
-  )
-
-  const renderDashboard = () => {
-    if (!dashboard) return <div className={dashboardError ? 'scan-err' : 'empty'}>{dashboardError || 'Loading dashboard…'}</div>
-    const report = dashboard
-    const tiles = [
-      ['Products', report.tiles.products, `${report.tiles.variants} variants / barcodes`, ''],
-      ['Units in stock', report.tiles.units.toLocaleString('en-IN'), 'across all categories', ''],
-      ['Stock value', money(report.tiles.stockValue), 'at selling price', ''],
-      ['Units sold', report.tiles.unitsSold.toLocaleString('en-IN'), 'lifetime', ''],
-      ['Revenue', money(report.tiles.revenue), 'lifetime', ''],
-      ['Low stock', report.tiles.lowStock, 'variants at / below alert', 'warn'],
-      ['Out of stock', report.tiles.outOfStock, 'variants', 'bad'],
-    ]
-    const maxStock = Math.max(1, ...report.stockByCategory.map((item) => item.units))
-    const maxRevenue = Math.max(1, ...report.revenueByCategory.map((item) => item.revenue))
-    const maxBrandRevenue = Math.max(1, ...report.revenueByBrand.map((item) => item.revenue))
-    const maxDailyRevenue = Math.max(1, ...report.sales.days.map((item) => item.revenue))
-    const maxSold = Math.max(1, ...report.topProducts.map((item) => item.unitsSold))
-    const reasonLabel = (reason: string) => reason === 'stock_in' || reason === 'opening' ? 'Stock In'
-      : reason === 'sale' ? 'Sale' : reason === 'return' ? 'Return'
-        : reason === 'damaged' ? 'Damaged' : 'Adjustment'
-    return (
-      <>
-        {dashboardError ? <div className="scan-err">{dashboardError} <button className="btn sm" onClick={async () => {
-          try {
-            setDashboard(await getDashboard())
-            setDashboardError('')
-          } catch (error) {
-            setDashboardError(apiErrorMessage(error))
-          }
-        }}>Retry</button></div> : null}
-        <div className="tiles">{tiles.map(([title, number, note, style]) => <div key={title} className={`tile ${style}`}><div className="label">{title}</div><div className="value">{number}</div><div className="muted small">{note}</div></div>)}</div>
-        <div className="grid2">
-          <div className="card"><h3>Sales — last 7 days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>
-            <div className="vbars">{report.sales.days.map((item) => <div className="col" key={item.date} title={`${money(item.revenue)} · ${item.units} units`}>
-              <span className="small muted">{item.units}</span><div className="bar" style={{ height: `${Math.max(2, Math.round(item.revenue / maxDailyRevenue * 120))}px` }} />
-              <span className="small">{new Date(`${item.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })}</span>
-            </div>)}</div><div className="muted small" style={{ marginTop: 6 }}>Bar height = revenue · number = units sold</div>
-          </div>
-          <div className="card"><h3>Stock by category</h3>{report.stockByCategory.map((item) => <div className="hbar" key={`stock-${item.name}`}><span>{item.name}</span><div className="track"><div className="fill" style={{ width: `${Math.max(2, item.units / maxStock * 100)}%` }} /></div><span className="hv">{item.units} units</span></div>)}
-            <h3 style={{ marginTop: 20 }}>Revenue by category</h3>{report.revenueByCategory.map((item) => <div className="hbar" key={`revenue-${item.id}`}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}
-          </div>
-          <div className="card"><h3>Most selling products</h3><ul className="list">{report.topProducts.map((product, index) => {
-            return <li key={product.productId}><span className="rank-n">{index + 1}</span><div className="grow"><b>{product.name}</b><div className="muted small">{product.brand || '—'} · {money(product.revenue)}</div><div className="track"><div className="fill" style={{ width: `${product.unitsSold / maxSold * 100}%` }} /></div></div><span className="num"><b>{product.unitsSold}</b> <span className="muted small">sold</span></span></li>
-          })}</ul></div>
-          <div className="card"><h3>Low stock alerts</h3>{report.lowStock.length ? <ul className="list">{report.lowStock.map((item) => <li key={item.variantId}>
-            <div className="thumb"><ProductIllustration type={item.category || ''} color={item.label.split(' / ')[1] || 'Blue'} /></div><div className="grow"><b>{item.name}</b><div className="muted small">{item.label} · {item.barcode}</div></div>
-            <span className={`pill ${item.stockQty === 0 ? 'bad' : 'warn'}`}>{item.stockQty === 0 ? 'Out' : `${item.stockQty} left`}</span>
-          </li>)}</ul> : <div className="empty">All good — nothing is running low.</div>}<div style={{ marginTop: 8 }}><a href="#/admin/inventory" className="small">Open inventory →</a></div></div>
-          <div className="card"><h3>Revenue by brand</h3>{report.revenueByBrand.map((item) => <div className="hbar" key={item.id}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxBrandRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}</div>
-          <div className="card"><h3>Recent stock movements</h3><div className="table-wrap"><table><tbody>{report.recentMovements.map((move) => <tr key={move.id}>
-            <td><b>{move.name}</b><div className="muted small">{move.label} · {move.barcode} · {getAge(Date.parse(move.createdAt))}</div></td><td><span className={`pill ${move.reason === 'sale' ? 'warn' : move.reason === 'stock_in' || move.reason === 'opening' ? 'ok' : move.reason === 'damaged' ? 'bad' : 'acc'}`}>{reasonLabel(move.reason)}</span></td>
-            <td className={`num ${move.qtyChange > 0 ? 'pos' : 'neg'}`}>{move.qtyChange > 0 ? '+' : ''}{move.qtyChange}</td>
-          </tr>)}</tbody></table></div></div>
-        </div>
-      </>
-    )
-  }
-
-  const renderProducts = () => {
-    const query = productQuery.trim().toLowerCase()
-    const products = inventory.products.filter((product) => (productType === 'All' || product.type === productType)
-      && (!query || [product.name, product.brand, product.sub, product.type, ...product.variants.map((variant) => variant.barcode)].join(' ').toLowerCase().includes(query)))
-    return <div className="card"><div className="toolbar">
-      <input placeholder="Search name, brand, sub category or barcode…" value={productQuery} onChange={(event) => setProductQuery(event.target.value)} />
-      <select value={productType} onChange={(event) => setProductType(event.target.value)}>{['All', ...inventory.masters.types].map((type) => <option key={type}>{type}</option>)}</select>
-      {canManage ? <button className="btn primary" onClick={openNewProduct}>+ Add product</button> : null}
-    </div>
-      <div className="table-wrap"><table><thead><tr><th>Product</th><th>Type</th><th>Brand</th><th>Sizes</th><th>Variants</th><th className="num">Price</th><th className="num">Stock</th><th /></tr></thead><tbody>
-        {products.length ? products.map((product) => <tr key={product.id}>
-          <td><div className="pcell"><div className="thumb"><ProductIllustration type={product.type} color={product.variants[0]?.color || 'Blue'} /></div><div><b>{product.name}</b><div className="muted small">{product.sub}</div></div></div></td>
-          <td>{product.type}</td><td>{product.brand}</td><td>{product.sizeSystem}<div className="muted small">{[...new Set(product.variants.map((variant) => variant.size))].join(', ')}</div></td>
-          <td><span className="dots">{[...new Set(product.variants.map((variant) => variant.color))].map((color) => <span className="dot" key={color} title={color} style={{ background: colorFor(color) }} />)}</span><div className="muted small">{[...new Set(product.variants.map((variant) => variant.material))].join(', ')}</div></td>
-          <td className="num">{money(product.price)}</td><td className="num">{totalStock(product)}<div className="muted small">{product.variants.length} barcodes</div></td>
-          <td className="actions">{canManage ? <button className="btn sm" onClick={() => setModal({ type: 'product', product })}>Edit</button> : null}<button className="btn sm" onClick={() => void openLabels(product)}>Barcodes</button>{canManage ? <button className="btn sm danger" onClick={() => void deleteProduct(product)}>Delete</button> : null}</td>
-        </tr>) : <tr><td colSpan={8} className="empty">No products found</td></tr>}
-      </tbody></table></div>
-    </div>
-  }
-
-  const inventoryRows = allVariants.filter(({ product, variant }) =>
-    (inventoryType === 'All' || product.type === inventoryType)
-    && (inventoryFilter === 'all' || (inventoryFilter === 'low' && isLow(product, variant)) || (inventoryFilter === 'out' && variant.stock === 0))
-    && `${product.name} ${product.brand} ${variant.barcode} ${labelVariant(variant)}`.toLowerCase().includes(inventoryQuery.trim().toLowerCase()))
-
-  const renderInventory = () => {
-    const types = ['All', ...inventory.masters.types]
-    return <><div className="tiles">{types.map((type) => {
-      const variants = type === 'All' ? allVariants : allVariants.filter(({ product }) => product.type === type)
-      const report = inventory.summary?.find((item) => item.name === type)
-      const lowCount = report?.lowCount ?? variants.filter(({ product, variant }) => isLow(product, variant)).length
-      return <button key={type} className={`tile tile-btn ${inventoryType === type ? 'active' : ''}`} onClick={() => setInventoryType(type)}>
-        <div className="label">{type === 'All' ? 'All products' : type}</div><div className="value">{report?.units ?? variants.reduce((sum, item) => sum + item.variant.stock, 0)}</div>
-        <div className="muted small">{report?.skus ?? variants.length} SKUs · <span className={lowCount ? 'warn-t' : ''}>{lowCount} low</span></div>
-      </button>
-    })}</div><div className="grid-main">
-      <div className="card"><div className="toolbar">
-        <input placeholder="Search product, variant or barcode…" value={inventoryQuery} onChange={(event) => setInventoryQuery(event.target.value)} />
-        <select value={inventoryFilter} onChange={(event) => setInventoryFilter(event.target.value)}><option value="all">All stock</option><option value="low">Low stock only</option><option value="out">Out of stock</option></select>
-        {canManage ? <label className="inline">“−” records as <select value={decreaseReason} onChange={(event) => setDecreaseReason(event.target.value as StockMove['reason'])}><option>Sale</option><option>Damaged</option><option>Adjustment</option></select></label> : null}
-      </div>
-        <div className="table-wrap"><table><thead><tr><th>Product</th><th>Variant</th><th>Barcode</th><th className="num">Sold</th><th>Stock</th><th>Status</th></tr></thead><tbody>
-          {inventoryRows.length ? inventoryRows.map(({ product, variant }) => <tr key={variant.id}>
-            <td><b>{product.name}</b><div className="muted small">{product.brand} · {product.type}</div></td><td>{labelVariant(variant)}</td><td><code>{variant.barcode}</code></td><td className="num">{variant.sold}</td>
-            <td>{canManage ? <div className="stepper"><button aria-label="Decrease stock" onClick={() => void changeStock(variant, -1, decreaseReason)}>−</button><StockCountInput stock={variant.stock} onCommit={(value) => void saveStockCount(variant, value)} /><button aria-label="Increase stock" onClick={() => void changeStock(variant, 1, 'Stock In')}>+</button></div>
-              : <div className="stepper"><button aria-label="Record one sale" onClick={() => void changeStock(variant, -1, 'Sale')}>−</button><span>{variant.stock}</span></div>}</td>
-            <td><StatusPill product={product} variant={variant} /></td>
-          </tr>) : <tr><td colSpan={6} className="empty">Nothing matches</td></tr>}
-        </tbody></table></div>
-      </div>
-      <div className="stack"><div className="card"><h3>Low stock list</h3>{inventory.lowStock?.length ? <ul className="list">{inventory.lowStock.map((item) => <li key={item.variantId}>
-        <div className="thumb"><ProductIllustration type={item.category || ''} color={item.label.split(' / ')[1] || 'Blue'} /></div><div className="grow"><b>{item.name}</b><div className="muted small">{item.label} · {item.barcode}</div></div>
-        <span className={`pill ${item.stockQty === 0 ? 'bad' : 'warn'}`}>{item.stockQty === 0 ? 'Out' : `${item.stockQty} left`}</span>
-      </li>)}</ul> : <div className="empty">All stock levels are healthy.</div>}</div><div className="card"><h3>Most selling</h3><ul className="list">{(inventory.topSelling || []).map((product, index) => <li key={product.productId}><span className="rank-n">{index + 1}</span><div className="grow"><b>{product.name}</b><div className="muted small">{product.brand || '—'} · {money(product.revenue)}</div></div><b>{product.unitsSold} <span className="muted small">sold</span></b></li>)}</ul></div></div>
-    </div></>
-  }
-
-  const renderScan = () => {
-    const modes: Array<[Mode, string, string]> = [
-      ['in', 'Stock In', '+ adds to stock (new arrivals)'],
-      ['out', 'Sale / Stock Out', '− removes & counts as sold'],
-      ['lookup', 'Lookup', 'only shows details'],
-    ]
-    const visibleModes = canManage ? modes : modes.filter(([mode]) => mode !== 'in')
-    const samples = allVariants.filter((_, index) => index % 4 === 0).slice(0, 8)
-    return <div className="grid-main"><div className="stack">
-      <div className="card"><div className="seg">{visibleModes.map(([mode, title, description]) => <button key={mode} className={`seg-btn m-${mode} ${scanMode === mode ? 'active' : ''}`} onClick={() => setScanMode(mode)}><b>{title}</b><span>{description}</span></button>)}</div>
-        <form className="scan-row" onSubmit={(event) => { event.preventDefault(); void handleScan(scanCode) }}>
-          <input ref={scanInputRef} className="scan-input" value={scanCode} onChange={(event) => setScanCode(event.target.value)} placeholder="Scan barcode or type code + Enter" autoComplete="off" autoFocus />
-          <label className="inline">Qty <input type="number" min="1" value={scanQty} onChange={(event) => setScanQty(Math.max(1, Number.parseInt(event.target.value, 10) || 1))} style={{ width: 72 }} /></label>
-          <button className="btn primary" disabled={scanLoading}>{scanLoading ? 'Scanning…' : 'Apply'}</button>
-        </form>
-        <div className="muted small">Scan with the focused input, or use a fast scanner anywhere in the admin area when no input is focused.</div>
-      </div>
-      <div className={`card scan-result-card${scanFlash ? ` flash-${scanFlash}` : ''}`} aria-live="polite">
-        {scanLoading ? <div className="empty"><span className="scan-spinner" aria-hidden="true" />Looking up barcode…</div>
-          : !lastScan ? <div className="empty">Waiting for a scan…</div>
-            : 'error' in lastScan ? <div className="scan-err" role="alert">{lastScan.error}<div><code>{lastScan.barcode}</code></div></div> : (
-              <div className="scan-hit"><div className="thumb lg"><ProductIllustration type={lastScan.product.type} color={lastScan.variant.color} /></div>
-                <div className="grow"><span className={`pill ${lastScan.mode === 'in' ? 'ok' : lastScan.mode === 'out' ? 'warn' : 'acc'}`}>{lastScan.mode === 'in' ? `+${lastScan.qty} added to stock` : lastScan.mode === 'out' ? `−${lastScan.qty} sold` : 'Lookup'}</span>
-                  <h2>{lastScan.name}</h2><div className="muted">{lastScan.product.brand} · {lastScan.product.type} · {lastScan.product.sub}</div>
-                  <div>{lastScan.size || 'Variant details unavailable'} · <b>{money(lastScan.price)}</b></div>
-                  <div className="stock-change"><span className="muted">{lastScan.before}</span><span>→</span><b>{lastScan.stock}</b><span className="muted small">in stock</span><StatusPill product={lastScan.product} variant={lastScan.variant} /></div>
-                  <div className="scan-count"><b>Current stock:</b> {lastScan.stock} {lastScan.stock === 1 ? 'unit' : 'units'}</div>
-                </div><code>{lastScan.barcode}</code>
-              </div>
-            )}
-      </div>
-      <div className="card"><h3>No scanner? Simulate a scan</h3><div className="chips">{samples.map(({ product, variant }) => <button key={variant.id} className="chip" onClick={() => handleScan(variant.barcode)}><code>{variant.barcode}</code> <span className="small muted">{product.name} · {variant.size}</span></button>)}</div></div>
-    </div>
-      <div className="card"><div className="scan-log-head"><h3>Scans this session</h3><button className="btn sm" onClick={() => setScanLog([])} disabled={!scanLog.length}>Clear</button></div>{scanLog.length ? <ul className="list">{scanLog.map((entry) => <li key={entry.id}>
-        <div className="grow"><b>{entry.productName}</b><div className="muted small"><code>{entry.barcode}</code> · {new Date(entry.ts).toLocaleTimeString('en-IN')}</div></div>
-        <span className={`pill ${entry.status === 'success' ? 'ok' : 'bad'}`}>{entry.status === 'success' ? 'Success' : entry.message || 'Failed'}</span>
-        <span className="muted small">{entry.mode === 'in' ? `+${entry.qty}` : entry.mode === 'out' ? `−${entry.qty}` : 'lookup'}{entry.stock === null ? '' : ` · ${entry.stock} in stock`}</span>
-      </li>)}</ul> : <div className="empty">No scans yet</div>}</div>
-    </div>
-  }
-
-  const masterBox = (title: string, key: string, list: string[]) => <div className="card" key={key}><h3>{title}</h3><div className="chips">
-    {list.length ? list.map((value, index) => <span className="tag" key={`${value}-${index}`}>{key === 'colors' ? <span className="dot" style={{ background: colorFor(value) }} /> : null}{value}
-      {canManage ? <button aria-label={`Remove ${value}`} onClick={() => void removeMaster(key, value)}>×</button> : null}</span>) : <span className="muted small">None yet</span>}
-  </div>{canManage ? <form className="m-add" data-key={key} onSubmit={submitMaster}><input placeholder="Add new…" value={masterInputs[key] || ''} onChange={(event) => setMasterInputs((current) => ({ ...current, [key]: event.target.value }))} /><button className="btn sm">Add</button></form> : null}</div>
-
-  const renderMasters = () => <><div className="mgrid">
-    {masterBox('Product types', 'types', inventory.masters.types)}
-    {masterBox('Product brands', 'brands', inventory.masters.brands)}
-    {inventory.masters.types.map((type) => masterBox(`Sub categories — ${type}`, `sub:${type}`, inventory.masters.subcategories[type] || []))}
-    {Object.entries(inventory.masters.sizeSystems).map(([system, sizes]) => masterBox(`Sizes — ${system}`, `size:${system}`, sizes))}
-    {masterBox('Variant: Colours', 'colors', inventory.masters.colors)}
-    {masterBox('Variant: Materials', 'materials', inventory.masters.materials)}
-  </div></>
-
   const title = routes.find(([key]) => key === adminPage)?.[1] || 'Dashboard'
-  const adminContent = adminPage === 'products' ? renderProducts()
-    : adminPage === 'inventory' ? renderInventory()
-      : adminPage === 'scan' ? renderScan()
-        : adminPage === 'masters' ? renderMasters() : renderDashboard()
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const email = String(data.get('email')).trim().toLowerCase()
+    setLoginLoading(true)
+    setLoginError('')
+    try {
+      const response = await apiRequest<{ token: string; user: ApiUser }>('/auth/login', {
+        method: 'POST',
+        body: { email, password: String(data.get('password')) },
+        authenticated: false,
+      })
+      setAuthToken(response.token)
+      setUser(response.user)
+      setSession(true)
+      window.location.hash = '#/admin/dashboard'
+    } catch (error) {
+      setLoginError(apiErrorMessage(error))
+    } finally {
+      setLoginLoading(false)
+    }
+  }
+  const openStoreProduct = (product: Product) => { window.location.hash = `#/store/p/${product.id}` }
+  const addStoreItemToBag = (product: Product, variant: Variant, itemQuantity: number) => {
+    setBag((value) => value + itemQuantity)
+    notify(`Added ${itemQuantity} × ${product.name} (${labelVariant(variant)}) to bag`, 'ok')
+  }
+  const storeContent = (
+    <Suspense fallback={<div className="empty" role="status">Loading store…</div>}>
+      {adminPage === 'p' && routeId ? <StoreProductDetail
+        product={storeProduct}
+        productId={routeId}
+        loading={storeDetailLoading}
+        error={storeDetailError}
+        category={storeCategory}
+        categories={storeCategories}
+        bagCount={bag}
+        selection={selection[routeId]}
+        quantity={quantity}
+        onCategoryChange={setStoreCategory}
+        onSelectionChange={(next) => setSelection((current) => ({ ...current, [routeId]: next }))}
+        onQuantityChange={setQuantity}
+        onAddToBag={addStoreItemToBag}
+        onProductOpen={openStoreProduct}
+      /> : <StorefrontPage
+        categories={storeCategories}
+        brands={storeBrands}
+        products={storeProducts}
+        category={storeCategory}
+        brand={storeBrand}
+        query={storeQuery}
+        sort={storeSort}
+        loading={storeLoading}
+        error={storeError}
+        bagCount={bag}
+        onCategoryChange={setStoreCategory}
+        onBrandChange={setStoreBrand}
+        onQueryChange={setStoreQuery}
+        onSortChange={setStoreSort}
+        onProductOpen={openStoreProduct}
+      />}
+    </Suspense>
+  )
+  const retryDashboard = async () => {
+    try {
+      setDashboard(await getDashboard())
+      setDashboardError('')
+    } catch (error) {
+      setDashboardError(apiErrorMessage(error))
+    }
+  }
+  const adminContent = (
+    <Suspense fallback={<div className="empty" role="status">Loading page…</div>}>
+      {adminPage === 'products' ? <AdminProductsPage
+        products={inventory.products}
+        types={inventory.masters.types}
+        canManage={canManage}
+        query={productQuery}
+        type={productType}
+        onQueryChange={setProductQuery}
+        onTypeChange={setProductType}
+        onAdd={openNewProduct}
+        onEdit={(product) => setModal({ type: 'product', product })}
+        onLabels={(product) => { void openLabels(product) }}
+        onDelete={(product) => { void deleteProduct(product) }}
+      /> : adminPage === 'inventory' ? <AdminInventoryPage
+        inventory={inventory}
+        allVariants={allVariants}
+        canManage={canManage}
+        inventoryType={inventoryType}
+        inventoryQuery={inventoryQuery}
+        inventoryFilter={inventoryFilter}
+        decreaseReason={decreaseReason}
+        onTypeChange={setInventoryType}
+        onQueryChange={setInventoryQuery}
+        onFilterChange={setInventoryFilter}
+        onDecreaseReasonChange={setDecreaseReason}
+        onChangeStock={(variant, delta, reason) => { void changeStock(variant, delta, reason) }}
+        onSaveStockCount={(variant, value) => { void saveStockCount(variant, value) }}
+      /> : adminPage === 'scan' ? <BarcodeScanPage
+        allVariants={allVariants}
+        canManage={canManage}
+        mode={scanMode}
+        qty={scanQty}
+        code={scanCode}
+        lastScan={lastScan}
+        log={scanLog}
+        loading={scanLoading}
+        flash={scanFlash}
+        inputRef={scanInputRef}
+        onModeChange={setScanMode}
+        onQtyChange={setScanQty}
+        onCodeChange={setScanCode}
+        onScan={(code) => { void handleScan(code) }}
+        onClearLog={() => setScanLog([])}
+      /> : adminPage === 'masters' ? <AdminMastersPage
+        masters={inventory.masters}
+        canManage={canManage}
+        inputs={masterInputs}
+        onInputChange={(key, value) => setMasterInputs((current) => ({ ...current, [key]: value }))}
+        onSubmit={submitMaster}
+        onRemove={(key, value) => { void removeMaster(key, value) }}
+      /> : <AdminDashboardPage dashboard={dashboard} error={dashboardError} onRetry={() => { void retryDashboard() }} />}
+    </Suspense>
+  )
 
   return (
     <>
       <div id="app">
-        {page === 'store' ? (adminPage === 'p' && routeId ? renderDetail(routeId) : renderStore()) : page === 'admin' && session ? (
+        {page === 'store' ? storeContent : page === 'admin' && session ? (
           <div className="admin">
             <AdminSidebar page={adminPage} scanMode={scanMode} onLogout={() => {
               scanSessionRef.current += 1
@@ -861,11 +662,19 @@ function App() {
             </div>{inventoryError ? <div className="scan-err">{inventoryError} <button className="btn sm" onClick={() => void refreshInventory()}>Retry</button></div> : null}
               {inventoryLoading && !inventory.products.length ? <div className="empty">Loading inventory…</div> : adminContent}</main>
           </div>
-        ) : renderLogin()}
+        ) : <Suspense fallback={<div className="empty" role="status">Loading sign-in…</div>}><LoginPage error={loginError} loading={loginLoading} onSubmit={handleLogin} /></Suspense>}
       </div>
       <div id="toasts" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast ${toast.kind}`}>{toast.message}</div>)}</div>
-      {modal?.type === 'product' ? <ProductEditorModal product={modal.product} masters={inventory.masters} onClose={closeModal} onSave={saveProduct} /> : null}
-      {modal?.type === 'labels' ? <BarcodeLabelsModal product={modal.product} labels={labels} loading={labelsLoading} error={labelsError} onClose={closeModal} /> : null}
+      {modal?.type === 'product' ? (
+        <Suspense fallback={<div className="modal-bg" role="status" aria-live="polite"><div className="modal"><div className="empty">Loading product editor…</div></div></div>}>
+          <ProductEditorModal product={modal.product} masters={inventory.masters} onClose={closeModal} onSave={saveProduct} />
+        </Suspense>
+      ) : null}
+      {modal?.type === 'labels' ? (
+        <Suspense fallback={<div className="modal-bg" role="status" aria-live="polite"><div className="modal"><div className="empty">Loading barcode labels…</div></div></div>}>
+          <BarcodeLabelsModal product={modal.product} labels={labels} loading={labelsLoading} error={labelsError} onClose={closeModal} />
+        </Suspense>
+      ) : null}
     </>
   )
 }
