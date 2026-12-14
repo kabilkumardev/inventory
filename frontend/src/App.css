@@ -125,13 +125,22 @@ tbody tr:last-child td{border-bottom:0}
 .seg-btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px}
 .seg-btn span{font-size:12px;color:var(--muted)}
 .seg-btn.active.m-in{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
-.seg-btn.active.m-sale{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.seg-btn.active.m-out{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
 .seg-btn.active.m-lookup{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .scan-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .scan-input{flex:1 1 260px;font-size:18px;padding:14px;font-family:ui-monospace,Menlo,Consolas,monospace}
 .scan-hit{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .scan-hit h2{margin:6px 0 2px;font-size:20px}
 .stock-change{display:flex;align-items:center;gap:8px;font-size:22px;margin-top:8px;flex-wrap:wrap}
+.scan-count{margin-top:4px;font-size:14px}
+.scan-result-card.flash-success{animation:scan-success .42s ease-out}
+.scan-result-card.flash-error{animation:scan-error .42s ease-out}
+.scan-log-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.scan-log-head h3{margin:0}
+.scan-spinner{display:inline-block;width:16px;height:16px;margin-right:8px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;vertical-align:middle;animation:scan-spin .7s linear infinite}
+@keyframes scan-spin{to{transform:rotate(360deg)}}
+@keyframes scan-success{0%{background:var(--ok-soft);border-color:var(--ok)}100%{background:var(--surface);border-color:var(--border)}}
+@keyframes scan-error{0%{background:var(--bad-soft);border-color:var(--bad)}100%{background:var(--surface);border-color:var(--border)}}
 .scan-err{padding:16px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-weight:600}
 .modal-bg{position:fixed;inset:0;background:rgba(10,12,20,.5);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
 .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;width:100%;max-width:860px;padding:20px}

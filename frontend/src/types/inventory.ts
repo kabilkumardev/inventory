@@ -85,12 +85,31 @@ export interface InventoryData {
   inventoryRows?: Array<{ product: Product; variant: Variant }>
 }
 
-export interface ScanEntry {
+export type Mode = 'in' | 'out' | 'lookup'
+
+export interface ScanResult {
+  name: string
+  barcode: string
+  size: string
+  stock: number
+  price: number
   product: Product
   variant: Variant
   before: number
   after: number
-  mode: 'in' | 'sale' | 'lookup'
+  mode: Mode
   qty: number
   ts: number
+}
+
+export interface ScanLog {
+  id: string
+  ts: number
+  barcode: string
+  productName: string
+  mode: Mode
+  qty: number
+  stock: number | null
+  status: 'success' | 'failed'
+  message?: string
 }

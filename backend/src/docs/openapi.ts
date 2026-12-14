@@ -419,9 +419,9 @@ export const openApiSpec = {
           barcode: str,
           mode: {
             type: 'string',
-            enum: ['in', 'sale', 'lookup'],
+            enum: ['in', 'out', 'lookup'],
             description:
-              '`in` = + stock (admin/manager) · `sale` = − stock, counted as sold · `lookup` = no change',
+              '`in` = + stock (admin/manager) · `out` = − stock, counted as sold · `lookup` = no change. `sale` is accepted as a compatibility alias for `out`.',
           },
           qty: { type: 'integer', minimum: 1, default: 1 },
         },
@@ -429,7 +429,12 @@ export const openApiSpec = {
       ScanResult: {
         type: 'object',
         properties: {
-          mode: { type: 'string', enum: ['in', 'sale', 'lookup'] },
+          name: str,
+          barcode: str,
+          size: str,
+          stock: int,
+          price: { type: 'number' },
+          mode: { type: 'string', enum: ['in', 'out', 'lookup'] },
           qty: { type: 'integer', description: '0 for lookup' },
           before: int,
           after: int,
@@ -985,8 +990,8 @@ export const openApiSpec = {
         tags: ['Inventory'],
         summary: 'Barcode scan',
         description:
-          'USB/Bluetooth scanners type the code and press Enter — post that code here with the selected mode.\n\n- `in`: + qty, reason `stock_in` (admin/manager)\n- `sale`: − qty, reason `sale`\n- `lookup`: no change\n\n**404** unknown barcode · **409** not enough stock.',
-        requestBody: body(ref('ScanInput'), { barcode: 'JK10000007', mode: 'sale', qty: 1 }),
+          'USB/Bluetooth scanners type the code and press Enter — post that code here with the selected mode.\n\n- `in`: + qty, reason `stock_in` (admin/manager)\n- `out`: − qty, reason `sale`\n- `lookup`: no change\n\n**404** unknown barcode · **400** insufficient stock.',
+        requestBody: body(ref('ScanInput'), { barcode: 'JK10000007', mode: 'out', qty: 1 }),
         responses: {
           200: ok(data(ref('ScanResult'))),
           401: r('Unauthorized'),
@@ -995,7 +1000,7 @@ export const openApiSpec = {
             description: 'Unknown barcode',
             content: json(ref('Error'), { error: 'No product found for barcode "ABC123"' }),
           },
-          409: r('Conflict'),
+          400: r('BadRequest'),
           422: r('ValidationFailed'),
         },
       },

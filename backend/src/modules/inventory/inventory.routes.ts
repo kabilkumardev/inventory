@@ -8,6 +8,7 @@ import { MOVEMENT_REASONS } from '../../models/StockMovement';
 import { ApiError } from '../../utils/ApiError';
 import { productMetaInclude, variantDto, variantInclude } from '../products/products.shared';
 import { lowStock, stockByCategory, topProducts } from './reports.service';
+import { executeBarcodeScan, type ScanMode } from './scan.service';
 import { adjustStock, setStock } from './stock.service';
 
 /**
@@ -19,7 +20,7 @@ import { adjustStock, setStock } from './stock.service';
  *   GET  /inventory/movements           stock movement history
  *   POST /inventory/adjust              +/- stock (Stock In, Sale, Return, Damaged, Adjustment)
  *   PUT  /inventory/variants/:id/stock  set an exact stock count
- *   POST /inventory/scan                barcode scan: mode in | sale | lookup
+ *   POST /inventory/scan                barcode scan: mode in | out | lookup
  */
 const router = Router();
 router.use(authenticate);
@@ -181,34 +182,40 @@ router.put(
 
 const scanSchema = z.object({
   barcode: z.string().trim().min(1),
-  mode: z.enum(['in', 'sale', 'lookup']),
+  mode: z.enum(['in', 'out', 'sale', 'lookup']),
   qty: z.coerce.number().int().min(1).default(1),
 });
 
 /**
  * POST /inventory/scan  { barcode, mode, qty }
  * USB/Bluetooth scanners type the code + Enter; the frontend posts it here.
- * 404 = unknown barcode, 409 = not enough stock.
+ * 404 = unknown barcode, 400 = insufficient stock.
  */
 router.post('/scan', validate({ body: scanSchema }), async (req, res) => {
-  const { barcode, mode, qty } = req.body as z.infer<typeof scanSchema>;
-  if (mode === 'in' && !isManager(req.user?.role)) throw ApiError.forbidden();
-
-  const found = await ProductVariant.findOne({ where: { barcode, isActive: true } });
-  if (!found) throw ApiError.notFound(`No product found for barcode "${barcode}"`);
-  const before = found.stockQty;
-
-  if (mode !== 'lookup') {
-    await adjustStock({
-      variantId: found.id,
-      delta: mode === 'in' ? qty : -qty,
-      reason: mode === 'in' ? 'stock_in' : 'sale',
-      note: 'Barcode scan',
-      userId: req.user!.id,
-    });
-  }
-  const variant = await withDetails(found.id);
-  res.json({ data: { mode, qty: mode === 'lookup' ? 0 : qty, before, after: variant.stockQty, variant } });
+  const { barcode, mode: requestedMode, qty } = req.body as z.infer<typeof scanSchema>;
+  const mode: ScanMode = requestedMode === 'sale' ? 'out' : requestedMode;
+  const result = await executeBarcodeScan(
+    { barcode, mode, qty },
+    { userId: req.user!.id, role: req.user!.role },
+    {
+      findByBarcode: async (code) => {
+        const variant = await ProductVariant.findOne({ where: { barcode: code, isActive: true } });
+        return variant ? { id: variant.id, stockQty: variant.stockQty } : null;
+      },
+      updateStock: async ({ variantId, delta, reason, userId }) => {
+        const { movement } = await adjustStock({
+          variantId,
+          delta,
+          reason,
+          note: 'Barcode scan',
+          userId,
+        });
+        return { before: movement.stockBefore, after: movement.stockAfter };
+      },
+      loadVariant: withDetails,
+    },
+  );
+  res.json({ data: result });
 });
 
 async function withDetails(variantId: number) {

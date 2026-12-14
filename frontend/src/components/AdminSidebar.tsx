@@ -10,14 +10,14 @@ const navigation = [
 
 interface AdminSidebarProps {
   page: string
-  scanMode: 'in' | 'sale' | 'lookup'
+  scanMode: 'in' | 'out' | 'lookup'
   onLogout: () => void
 }
 
 export default function AdminSidebar({ page, scanMode, onLogout }: AdminSidebarProps) {
   const modeLabel: Record<AdminSidebarProps['scanMode'], string> = {
     in: 'Stock In (+)',
-    sale: 'Sale (−)',
+    out: 'Sale (−)',
     lookup: 'Lookup',
   }
   const links: ReactNode[] = navigation.map(([key, label]) => (

@@ -1,4 +1,4 @@
-import type { InventoryData, Masters, Product, ScanEntry, StockMove, Variant } from '../types/inventory'
+import type { InventoryData, Masters, Mode, Product, ScanResult, StockMove, Variant } from '../types/inventory'
 import { apiRequest } from './api'
 
 interface Envelope<T> {
@@ -500,25 +500,49 @@ export async function setInventoryStock(variantId: number, stockQty: number): Pr
   await apiRequest(`/inventory/variants/${variantId}/stock`, { method: 'PUT', body: { stockQty } })
 }
 
-export async function scanInventory(barcode: string, mode: ScanEntry['mode'], qty: number): Promise<ScanEntry> {
-  const response = await apiRequest<Envelope<{
-    mode: ScanEntry['mode']
-    qty: number
-    before: number
-    after: number
-    variant: VariantDto
-  }>>('/inventory/scan', { method: 'POST', body: { barcode, mode, qty } })
+interface ScanResponseDto {
+  name: string
+  barcode: string
+  size: string
+  stock: number
+  price: string | number
+  mode: Mode
+  qty: number
+  before: number
+  after: number
+  variant: VariantDto
+}
+
+export async function scanInventory(barcode: string, mode: Mode, qty: number): Promise<ScanResult> {
+  const response = await apiRequest<Envelope<ScanResponseDto>>('/inventory/scan', {
+    method: 'POST',
+    body: { barcode, mode, qty },
+  })
   const dto = response.data
   const variant = dto.variant
   const productDto = variant.product
   if (!productDto) throw new Error('The scan response did not include product details.')
+  const mappedVariant = mapVariant(variant)
   const product: Product = {
     ...mapProductBase(productDto),
-    price: Number(variant.sellingPrice),
+    price: Number(dto.price),
     lowAt: variant.lowStockThreshold,
-    variants: [mapVariant(variant)],
+    variants: [mappedVariant],
   }
-  return { product, variant: mapVariant(variant), before: dto.before, after: dto.after, mode: dto.mode, qty: dto.qty, ts: Date.now() }
+  return {
+    name: dto.name,
+    barcode: dto.barcode,
+    size: dto.size,
+    stock: dto.stock,
+    price: Number(dto.price),
+    product,
+    variant: mappedVariant,
+    before: dto.before,
+    after: dto.after,
+    mode: dto.mode,
+    qty: dto.qty,
+    ts: Date.now(),
+  }
 }
 
 export async function createMaster(kind: string, name: string, masters: Masters, key: string): Promise<void> {

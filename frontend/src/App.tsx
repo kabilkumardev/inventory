@@ -5,9 +5,10 @@ import ProductCard from './components/ProductCard'
 import ProductEditorModal from './components/ProductEditorModal'
 import ProductIllustration from './components/ProductIllustration'
 import StockCountInput from './components/StockCountInput'
+import useBarcodeScanner from './hooks/useBarcodeScanner'
 import { colorFor } from './data/seedData'
 import useInventory from './hooks/useInventory'
-import type { Product, ScanEntry, StockMove, Variant } from './types/inventory'
+import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
 import {
   ApiError,
@@ -76,6 +77,30 @@ function StatusPill({ product, variant }: { product: Product; variant: Variant }
   return <span className={`pill ${kind}`}>{status}</span>
 }
 
+function playScanBeep(success: boolean): void {
+  if (!window.AudioContext) return
+
+  let context: AudioContext | undefined
+  try {
+    context = new window.AudioContext()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    const duration = success ? 0.12 : 0.24
+    oscillator.type = 'sine'
+    oscillator.frequency.value = success ? 880 : 260
+    gain.gain.setValueAtTime(0.06, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration)
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.onended = () => { void context?.close() }
+    oscillator.start()
+    oscillator.stop(context.currentTime + duration)
+  } catch (error) {
+    console.warn('Could not play the barcode scan sound.', error)
+    if (context) void context.close()
+  }
+}
+
 function App() {
   const [route, setRoute] = useState(window.location.hash || '#/login')
   const [session, setSession] = useState(() => Boolean(getAuthToken()))
@@ -104,11 +129,13 @@ function App() {
   const [inventoryType, setInventoryType] = useState('All')
   const [inventoryFilter, setInventoryFilter] = useState('all')
   const [decreaseReason, setDecreaseReason] = useState<StockMove['reason']>('Sale')
-  const [scanMode, setScanMode] = useState<'in' | 'sale' | 'lookup'>('in')
+  const [scanMode, setScanMode] = useState<Mode>('lookup')
   const [scanQty, setScanQty] = useState(1)
   const [scanCode, setScanCode] = useState('')
-  const [lastScan, setLastScan] = useState<ScanEntry | { error: string } | null>(null)
-  const [scanLog, setScanLog] = useState<ScanEntry[]>([])
+  const [lastScan, setLastScan] = useState<ScanResult | { barcode: string; error: string } | null>(null)
+  const [scanLog, setScanLog] = useState<ScanLog[]>([])
+  const [scanLoading, setScanLoading] = useState(false)
+  const [scanFlash, setScanFlash] = useState<'success' | 'error' | null>(null)
   const [storeCategory, setStoreCategory] = useState('All')
   const [storeBrand, setStoreBrand] = useState('All')
   const [storeQuery, setStoreQuery] = useState('')
@@ -120,6 +147,9 @@ function App() {
   const [storeFiltersReady, setStoreFiltersReady] = useState(false)
   const scanModeRef = useRef(scanMode)
   const scanQtyRef = useRef(scanQty)
+  const scanInputRef = useRef<HTMLInputElement>(null)
+  const lastScanAttemptRef = useRef<{ barcode: string; at: number } | null>(null)
+  const scanSessionRef = useRef(0)
   const modalOpen = modal !== null
 
   const [routeBase, routePage, routeId] = route.replace(/^#\/?/, '').split('/')
@@ -135,8 +165,14 @@ function App() {
 
   useEffect(() => {
     const expireSession = () => {
+      scanSessionRef.current += 1
       setUser(null)
       setSession(false)
+      setLastScan(null)
+      setScanLog([])
+      setScanLoading(false)
+      setScanFlash(null)
+      lastScanAttemptRef.current = null
       setLoginError('Your session expired. Please sign in again.')
       window.location.hash = '#/login'
     }
@@ -248,8 +284,13 @@ function App() {
   useEffect(() => { scanModeRef.current = scanMode }, [scanMode])
   useEffect(() => { scanQtyRef.current = scanQty }, [scanQty])
   useEffect(() => {
+    if (!scanFlash) return
+    const timer = window.setTimeout(() => setScanFlash(null), 420)
+    return () => window.clearTimeout(timer)
+  }, [scanFlash])
+  useEffect(() => {
     if (user?.role === 'sales') {
-      setScanMode('sale')
+      setScanMode('out')
       setDecreaseReason('Sale')
     }
   }, [user])
@@ -280,42 +321,74 @@ function App() {
   const handleScan = async (rawCode: string, mode = scanMode, qty = scanQty) => {
     const code = rawCode.trim()
     if (!code) return
+
+    const now = Date.now()
+    const previous = lastScanAttemptRef.current
+    if (previous?.barcode === code && now - previous.at < 300) return
+    lastScanAttemptRef.current = { barcode: code, at: now }
+
+    const scanSession = scanSessionRef.current
+    setScanLoading(true)
+    setScanFlash(null)
     try {
       const entry = await scanInventory(code, mode, qty)
+      if (scanSession !== scanSessionRef.current) return
       setLastScan(entry)
-      setScanLog((current) => [entry, ...current].slice(0, 40))
+      setScanLoading(false)
+      setScanFlash('success')
+      playScanBeep(true)
+      const logEntry: ScanLog = {
+        id: `${entry.ts}-${Math.random()}`,
+        ts: entry.ts,
+        barcode: entry.barcode,
+        productName: entry.name,
+        mode: entry.mode,
+        qty: entry.qty,
+        stock: entry.stock,
+        status: 'success',
+      }
+      setScanLog((current) => [logEntry, ...current].slice(0, 40))
       if (mode !== 'lookup' && !await syncAfterWrite()) return
-      notify(mode === 'lookup' ? `${entry.product.name} · ${entry.before} in stock` : `${entry.product.name}: ${entry.before} → ${entry.after}`, 'ok')
+      notify(mode === 'lookup'
+        ? `${entry.name} · ${entry.stock} in stock`
+        : `${entry.name}: ${entry.before} → ${entry.after}`, 'ok')
     } catch (error) {
-      const message = apiErrorMessage(error)
-      setLastScan({ error: message })
+      if (scanSession !== scanSessionRef.current) return
+      const message = error instanceof ApiError && error.status === 404
+        ? `No product found for ${code}`
+        : error instanceof ApiError && [400, 409].includes(error.status) && /insufficient|not enough/i.test(error.message)
+          ? 'Insufficient stock'
+          : apiErrorMessage(error)
+      const ts = Date.now()
+      setLastScan({ barcode: code, error: message })
+      setScanFlash('error')
+      playScanBeep(false)
+      const logEntry: ScanLog = {
+        id: `${ts}-${Math.random()}`,
+        ts,
+        barcode: code,
+        productName: error instanceof ApiError && error.status === 404 ? 'Unknown product' : 'Scan failed',
+        mode,
+        qty,
+        stock: null,
+        status: 'failed',
+        message,
+      }
+      setScanLog((current) => [logEntry, ...current].slice(0, 40))
       notify(message, 'bad')
+    } finally {
+      setScanLoading(false)
+      setScanCode('')
+      window.requestAnimationFrame(() => scanInputRef.current?.focus())
     }
   }
 
-  useEffect(() => {
-    let buffer = ''
-    let lastKeyAt = 0
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!window.location.hash.startsWith('#/admin') || modalOpen) return
-      const target = event.target
-      if (target instanceof HTMLElement && target.matches('input,textarea,select')) return
-      const now = Date.now()
-      if (now - lastKeyAt > 50) buffer = ''
-      lastKeyAt = now
-      if (event.key === 'Enter') {
-        if (buffer.length >= 6) {
-          event.preventDefault()
-          handleScan(buffer, scanModeRef.current, scanQtyRef.current)
-        }
-        buffer = ''
-      } else if (event.key.length === 1) {
-        buffer += event.key
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [handleScan, modalOpen])
+  useBarcodeScanner({
+    onScan: (code) => {
+      if (!session || page !== 'admin' || modalOpen) return
+      void handleScan(code, scanModeRef.current, scanQtyRef.current)
+    },
+  })
 
   const allVariants = useMemo(
     () => inventory.inventoryRows || inventory.products.flatMap((product) => product.variants.map((variant) => ({ product, variant }))),
@@ -706,36 +779,42 @@ function App() {
   }
 
   const renderScan = () => {
-    const modes: Array<['in' | 'sale' | 'lookup', string, string]> = [
+    const modes: Array<[Mode, string, string]> = [
       ['in', 'Stock In', '+ adds to stock (new arrivals)'],
-      ['sale', 'Sale / Stock Out', '− removes & counts as sold'],
+      ['out', 'Sale / Stock Out', '− removes & counts as sold'],
       ['lookup', 'Lookup', 'only shows details'],
     ]
     const visibleModes = canManage ? modes : modes.filter(([mode]) => mode !== 'in')
     const samples = allVariants.filter((_, index) => index % 4 === 0).slice(0, 8)
     return <div className="grid-main"><div className="stack">
       <div className="card"><div className="seg">{visibleModes.map(([mode, title, description]) => <button key={mode} className={`seg-btn m-${mode} ${scanMode === mode ? 'active' : ''}`} onClick={() => setScanMode(mode)}><b>{title}</b><span>{description}</span></button>)}</div>
-        <form className="scan-row" onSubmit={(event) => { event.preventDefault(); handleScan(scanCode); setScanCode('') }}>
-          <input className="scan-input" value={scanCode} onChange={(event) => setScanCode(event.target.value)} placeholder="Click here & scan (or type code + Enter)" autoComplete="off" />
+        <form className="scan-row" onSubmit={(event) => { event.preventDefault(); void handleScan(scanCode) }}>
+          <input ref={scanInputRef} className="scan-input" value={scanCode} onChange={(event) => setScanCode(event.target.value)} placeholder="Scan barcode or type code + Enter" autoComplete="off" autoFocus />
           <label className="inline">Qty <input type="number" min="1" value={scanQty} onChange={(event) => setScanQty(Math.max(1, Number.parseInt(event.target.value, 10) || 1))} style={{ width: 72 }} /></label>
-          <button className="btn primary">Apply</button>
+          <button className="btn primary" disabled={scanLoading}>{scanLoading ? 'Scanning…' : 'Apply'}</button>
         </form>
-        <div className="muted small">Tip: fast scanner input is detected on any admin page when no input is focused.</div>
+        <div className="muted small">Scan with the focused input, or use a fast scanner anywhere in the admin area when no input is focused.</div>
       </div>
-      <div className="card">{!lastScan ? <div className="empty">Waiting for a scan…</div> : 'error' in lastScan ? <div className="scan-err">{lastScan.error}</div> : (
-        <div className="scan-hit"><div className="thumb lg"><ProductIllustration type={lastScan.product.type} color={lastScan.variant.color} /></div>
-          <div className="grow"><span className={`pill ${lastScan.mode === 'in' ? 'ok' : lastScan.mode === 'sale' ? 'warn' : 'acc'}`}>{lastScan.mode === 'in' ? `+${lastScan.qty} added to stock` : lastScan.mode === 'sale' ? `−${lastScan.qty} sold` : 'Lookup'}</span>
-            <h2>{lastScan.product.name}</h2><div className="muted">{lastScan.product.brand} · {lastScan.product.type} · {lastScan.product.sub}</div>
-            <div>{labelVariant(lastScan.variant)} · <b>{money(lastScan.product.price)}</b></div>
-            <div className="stock-change"><span className="muted">{lastScan.before}</span><span>→</span><b>{lastScan.after}</b><span className="muted small">in stock</span><StatusPill product={lastScan.product} variant={lastScan.variant} /></div>
-          </div><code>{lastScan.variant.barcode}</code>
-        </div>
-      )}</div>
+      <div className={`card scan-result-card${scanFlash ? ` flash-${scanFlash}` : ''}`} aria-live="polite">
+        {scanLoading ? <div className="empty"><span className="scan-spinner" aria-hidden="true" />Looking up barcode…</div>
+          : !lastScan ? <div className="empty">Waiting for a scan…</div>
+            : 'error' in lastScan ? <div className="scan-err" role="alert">{lastScan.error}<div><code>{lastScan.barcode}</code></div></div> : (
+              <div className="scan-hit"><div className="thumb lg"><ProductIllustration type={lastScan.product.type} color={lastScan.variant.color} /></div>
+                <div className="grow"><span className={`pill ${lastScan.mode === 'in' ? 'ok' : lastScan.mode === 'out' ? 'warn' : 'acc'}`}>{lastScan.mode === 'in' ? `+${lastScan.qty} added to stock` : lastScan.mode === 'out' ? `−${lastScan.qty} sold` : 'Lookup'}</span>
+                  <h2>{lastScan.name}</h2><div className="muted">{lastScan.product.brand} · {lastScan.product.type} · {lastScan.product.sub}</div>
+                  <div>{lastScan.size || 'Variant details unavailable'} · <b>{money(lastScan.price)}</b></div>
+                  <div className="stock-change"><span className="muted">{lastScan.before}</span><span>→</span><b>{lastScan.stock}</b><span className="muted small">in stock</span><StatusPill product={lastScan.product} variant={lastScan.variant} /></div>
+                  <div className="scan-count"><b>Current stock:</b> {lastScan.stock} {lastScan.stock === 1 ? 'unit' : 'units'}</div>
+                </div><code>{lastScan.barcode}</code>
+              </div>
+            )}
+      </div>
       <div className="card"><h3>No scanner? Simulate a scan</h3><div className="chips">{samples.map(({ product, variant }) => <button key={variant.id} className="chip" onClick={() => handleScan(variant.barcode)}><code>{variant.barcode}</code> <span className="small muted">{product.name} · {variant.size}</span></button>)}</div></div>
     </div>
-      <div className="card"><h3>Scans this session</h3>{scanLog.length ? <ul className="list">{scanLog.map((entry) => <li key={`${entry.ts}-${entry.variant.id}`}>
-        <div className="grow"><b>{entry.product.name}</b><div className="muted small">{labelVariant(entry.variant)} · {new Date(entry.ts).toLocaleTimeString('en-IN')}</div></div>
-        <span className={entry.mode === 'in' ? 'pos' : entry.mode === 'sale' ? 'neg' : 'muted'}>{entry.mode === 'in' ? `+${entry.qty}` : entry.mode === 'sale' ? `−${entry.qty}` : 'lookup'}</span><span className="muted small">→ {entry.after}</span>
+      <div className="card"><div className="scan-log-head"><h3>Scans this session</h3><button className="btn sm" onClick={() => setScanLog([])} disabled={!scanLog.length}>Clear</button></div>{scanLog.length ? <ul className="list">{scanLog.map((entry) => <li key={entry.id}>
+        <div className="grow"><b>{entry.productName}</b><div className="muted small"><code>{entry.barcode}</code> · {new Date(entry.ts).toLocaleTimeString('en-IN')}</div></div>
+        <span className={`pill ${entry.status === 'success' ? 'ok' : 'bad'}`}>{entry.status === 'success' ? 'Success' : entry.message || 'Failed'}</span>
+        <span className="muted small">{entry.mode === 'in' ? `+${entry.qty}` : entry.mode === 'out' ? `−${entry.qty}` : 'lookup'}{entry.stock === null ? '' : ` · ${entry.stock} in stock`}</span>
       </li>)}</ul> : <div className="empty">No scans yet</div>}</div>
     </div>
   }
@@ -766,9 +845,15 @@ function App() {
         {page === 'store' ? (adminPage === 'p' && routeId ? renderDetail(routeId) : renderStore()) : page === 'admin' && session ? (
           <div className="admin">
             <AdminSidebar page={adminPage} scanMode={scanMode} onLogout={() => {
+              scanSessionRef.current += 1
               clearAuthToken()
               setUser(null)
               setSession(false)
+              setLastScan(null)
+              setScanLog([])
+              setScanLoading(false)
+              setScanFlash(null)
+              lastScanAttemptRef.current = null
               window.location.hash = '#/login'
             }} />
             <main className="main"><div className="topbar"><div><h1>{title}</h1><div className="muted">{adminPage === 'dashboard' ? 'Overall analytics for products, stock and sales' : 'Manage products, stock and store lookup values'}</div></div>
