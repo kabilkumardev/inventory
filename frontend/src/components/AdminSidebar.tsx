@@ -1,36 +1,35 @@
-import type { ReactNode } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import type { ApiUser } from '../services/inventoryApi'
 
-const navigation = [
-  ['dashboard', 'Dashboard'],
-  ['products', 'Product Management'],
-  ['inventory', 'Inventory'],
-  ['scan', 'Barcode Scan'],
-  ['masters', 'Masters / Settings'],
+const navigation: Array<{ path: string; label: string; roles: ApiUser['role'][] }> = [
+  { path: 'dashboard', label: 'Dashboard', roles: ['admin'] },
+  { path: 'products', label: 'Product Management', roles: ['admin', 'manager'] },
+  { path: 'inventory', label: 'Inventory', roles: ['admin', 'manager', 'sales'] },
+  { path: 'scan', label: 'Barcode Scan', roles: ['admin', 'manager', 'sales'] },
+  { path: 'masters', label: 'Masters / Settings', roles: ['admin', 'manager'] },
 ]
 
 interface AdminSidebarProps {
-  page: string
+  role: ApiUser['role']
   scanMode: 'in' | 'out' | 'lookup'
   onLogout: () => void
 }
 
-export default function AdminSidebar({ page, scanMode, onLogout }: AdminSidebarProps) {
+export default function AdminSidebar({ role, scanMode, onLogout }: AdminSidebarProps) {
   const modeLabel: Record<AdminSidebarProps['scanMode'], string> = {
     in: 'Stock In (+)',
     out: 'Sale (−)',
     lookup: 'Lookup',
   }
-  const links: ReactNode[] = navigation.map(([key, label]) => (
-    <a key={key} href={`#/admin/${key}`} className={page === key ? 'active' : ''}>{label}</a>
-  ))
-
   return (
     <aside className="side">
       <div className="brand"><div className="logo-mark">JK</div><div><b>Jaya Krishna</b><div className="muted small">Admin</div></div></div>
-      <nav>{links}</nav>
+      <nav>{navigation.filter((item) => item.roles.includes(role)).map(({ path, label }) => (
+        <NavLink key={path} to={`/admin/${path}`} className={({ isActive }) => isActive ? 'active' : ''}>{label}</NavLink>
+      ))}</nav>
       <div className="side-foot">
         <div className="scan-ind">Scanner mode: <b>{modeLabel[scanMode]}</b></div>
-        <a className="btn sm" href="#/store" target="_blank" rel="noreferrer">Open store ↗</a>
+        <Link className="btn sm" to="/store" target="_blank" rel="noreferrer">Open store ↗</Link>
         <button className="btn sm" onClick={onLogout}>Logout</button>
       </div>
     </aside>

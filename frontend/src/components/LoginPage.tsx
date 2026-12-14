@@ -1,4 +1,5 @@
 import type { FormEventHandler } from 'react'
+import { Link } from 'react-router-dom'
 
 interface LoginPageProps {
   error: string
@@ -17,7 +18,7 @@ export default function LoginPage({ error, loading, onSubmit }: LoginPageProps) 
         <button className="btn primary block" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button><div className="err">{error}</div>
       </form>
       <div className="hint">Demo login — <b>admin@jkcs.local</b> / <b>Admin@123</b></div>
-      <a href="#/store">→ Visit the customer store</a>
+      <Link to="/store">→ Visit the customer store</Link>
     </div></div>
   )
 }

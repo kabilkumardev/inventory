@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import AdminSidebar from './components/AdminSidebar'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
+import AppRouter from './routes/AppRouter'
 import type { StoreDetailSelection } from './components/store/StoreProductDetail'
 import useBarcodeScanner from './hooks/useBarcodeScanner'
 import useInventory from './hooks/useInventory'
@@ -44,14 +45,6 @@ const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'
 const LoginPage = lazy(() => import('./components/LoginPage'))
 const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
 const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
-const routes = [
-  ['dashboard', 'Dashboard'],
-  ['products', 'Product Management'],
-  ['inventory', 'Inventory'],
-  ['scan', 'Barcode Scan'],
-  ['masters', 'Masters / Settings'],
-]
-
 interface ToastMessage {
   id: number
   message: string
@@ -83,8 +76,14 @@ function playScanBeep(success: boolean): void {
 }
 
 function App() {
-  const [route, setRoute] = useState(window.location.hash || '#/login')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const routeParts = location.pathname.split('/').filter(Boolean)
+  const page = routeParts[0] || 'login'
+  const adminPage = routeParts[1] || 'dashboard'
+  const routeId = useMatch('/store/p/:productId')?.params.productId
   const [session, setSession] = useState(() => Boolean(getAuthToken()))
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getAuthToken()))
   const [user, setUser] = useState<ApiUser | null>(null)
   const { inventory, loading: inventoryLoading, error: inventoryError, refresh: refreshInventory } = useInventory(session)
   const [toasts, setToasts] = useState<ToastMessage[]>([])
@@ -133,33 +132,25 @@ function App() {
   const scanSessionRef = useRef(0)
   const modalOpen = modal !== null
 
-  const [routeBase, routePage, routeId] = route.replace(/^#\/?/, '').split('/')
-  const page = routeBase || 'login'
-  const adminPage = routePage || 'dashboard'
   const canManage = user?.role === 'admin' || user?.role === 'manager'
-
-  useEffect(() => {
-    const updateRoute = () => setRoute(window.location.hash || '#/login')
-    window.addEventListener('hashchange', updateRoute)
-    return () => window.removeEventListener('hashchange', updateRoute)
-  }, [])
 
   useEffect(() => {
     const expireSession = () => {
       scanSessionRef.current += 1
       setUser(null)
       setSession(false)
+      setAuthLoading(false)
       setLastScan(null)
       setScanLog([])
       setScanLoading(false)
       setScanFlash(null)
       lastScanAttemptRef.current = null
       setLoginError('Your session expired. Please sign in again.')
-      window.location.hash = '#/login'
+      navigate('/login')
     }
     window.addEventListener('jk-auth-expired', expireSession)
     return () => window.removeEventListener('jk-auth-expired', expireSession)
-  }, [])
+  }, [navigate])
 
   useEffect(() => {
     if (!getAuthToken()) return
@@ -177,14 +168,11 @@ function App() {
         setSession(false)
         setLoginError(`Could not validate your saved session: ${apiErrorMessage(error)}`)
       }
+    }).finally(() => {
+      if (active) setAuthLoading(false)
     })
     return () => { active = false }
   }, [])
-
-  useEffect(() => {
-    if (page === 'admin' && !session) window.location.hash = '#/login'
-    else if (page === 'login' && session) window.location.hash = '#/admin/dashboard'
-  }, [page, session])
 
   useEffect(() => {
     if (!session || page !== 'admin' || adminPage !== 'dashboard') return
@@ -513,7 +501,6 @@ function App() {
     }
   }
 
-  const title = routes.find(([key]) => key === adminPage)?.[1] || 'Dashboard'
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -529,54 +516,54 @@ function App() {
       setAuthToken(response.token)
       setUser(response.user)
       setSession(true)
-      window.location.hash = '#/admin/dashboard'
+      setAuthLoading(false)
+      navigate(response.user.role === 'admin' ? '/admin/dashboard' : '/admin/inventory', { replace: true })
     } catch (error) {
       setLoginError(apiErrorMessage(error))
     } finally {
       setLoginLoading(false)
     }
   }
-  const openStoreProduct = (product: Product) => { window.location.hash = `#/store/p/${product.id}` }
+  const openStoreProduct = (product: Product) => navigate(`/store/p/${product.id}`)
   const addStoreItemToBag = (product: Product, variant: Variant, itemQuantity: number) => {
     setBag((value) => value + itemQuantity)
     notify(`Added ${itemQuantity} × ${product.name} (${labelVariant(variant)}) to bag`, 'ok')
   }
-  const storeContent = (
-    <Suspense fallback={<div className="empty" role="status">Loading store…</div>}>
-      {adminPage === 'p' && routeId ? <StoreProductDetail
-        product={storeProduct}
-        productId={routeId}
-        loading={storeDetailLoading}
-        error={storeDetailError}
-        category={storeCategory}
-        categories={storeCategories}
-        bagCount={bag}
-        selection={selection[routeId]}
-        quantity={quantity}
-        onCategoryChange={setStoreCategory}
-        onSelectionChange={(next) => setSelection((current) => ({ ...current, [routeId]: next }))}
-        onQuantityChange={setQuantity}
-        onAddToBag={addStoreItemToBag}
-        onProductOpen={openStoreProduct}
-      /> : <StorefrontPage
-        categories={storeCategories}
-        brands={storeBrands}
-        products={storeProducts}
-        category={storeCategory}
-        brand={storeBrand}
-        query={storeQuery}
-        sort={storeSort}
-        loading={storeLoading}
-        error={storeError}
-        bagCount={bag}
-        onCategoryChange={setStoreCategory}
-        onBrandChange={setStoreBrand}
-        onQueryChange={setStoreQuery}
-        onSortChange={setStoreSort}
-        onProductOpen={openStoreProduct}
-      />}
-    </Suspense>
-  )
+  const storeContent = <StorefrontPage
+    categories={storeCategories}
+    brands={storeBrands}
+    products={storeProducts}
+    category={storeCategory}
+    brand={storeBrand}
+    query={storeQuery}
+    sort={storeSort}
+    loading={storeLoading}
+    error={storeError}
+    bagCount={bag}
+    onCategoryChange={setStoreCategory}
+    onBrandChange={setStoreBrand}
+    onQueryChange={setStoreQuery}
+    onSortChange={setStoreSort}
+    onProductOpen={openStoreProduct}
+  />
+  const storeProductContent = <StoreProductDetail
+    product={storeProduct}
+    productId={routeId || ''}
+    loading={storeDetailLoading}
+    error={storeDetailError}
+    category={storeCategory}
+    categories={storeCategories}
+    bagCount={bag}
+    selection={routeId ? selection[routeId] : undefined}
+    quantity={quantity}
+    onCategoryChange={setStoreCategory}
+    onSelectionChange={(next) => {
+      if (routeId) setSelection((current) => ({ ...current, [routeId]: next }))
+    }}
+    onQuantityChange={setQuantity}
+    onAddToBag={addStoreItemToBag}
+    onProductOpen={openStoreProduct}
+  />
   const retryDashboard = async () => {
     try {
       setDashboard(await getDashboard())
@@ -585,9 +572,8 @@ function App() {
       setDashboardError(apiErrorMessage(error))
     }
   }
-  const adminContent = (
-    <Suspense fallback={<div className="empty" role="status">Loading page…</div>}>
-      {adminPage === 'products' ? <AdminProductsPage
+  const adminDashboardContent = <AdminDashboardPage dashboard={dashboard} error={dashboardError} onRetry={() => { void retryDashboard() }} />
+  const adminProductsContent = <AdminProductsPage
         products={inventory.products}
         types={inventory.masters.types}
         canManage={canManage}
@@ -599,7 +585,8 @@ function App() {
         onEdit={(product) => setModal({ type: 'product', product })}
         onLabels={(product) => { void openLabels(product) }}
         onDelete={(product) => { void deleteProduct(product) }}
-      /> : adminPage === 'inventory' ? <AdminInventoryPage
+      />
+  const adminInventoryContent = <AdminInventoryPage
         inventory={inventory}
         allVariants={allVariants}
         canManage={canManage}
@@ -613,7 +600,8 @@ function App() {
         onDecreaseReasonChange={setDecreaseReason}
         onChangeStock={(variant, delta, reason) => { void changeStock(variant, delta, reason) }}
         onSaveStockCount={(variant, value) => { void saveStockCount(variant, value) }}
-      /> : adminPage === 'scan' ? <BarcodeScanPage
+      />
+  const barcodeScanContent = <BarcodeScanPage
         allVariants={allVariants}
         canManage={canManage}
         mode={scanMode}
@@ -629,41 +617,57 @@ function App() {
         onCodeChange={setScanCode}
         onScan={(code) => { void handleScan(code) }}
         onClearLog={() => setScanLog([])}
-      /> : adminPage === 'masters' ? <AdminMastersPage
+      />
+  const adminMastersContent = <AdminMastersPage
         masters={inventory.masters}
         canManage={canManage}
         inputs={masterInputs}
         onInputChange={(key, value) => setMasterInputs((current) => ({ ...current, [key]: value }))}
         onSubmit={submitMaster}
         onRemove={(key, value) => { void removeMaster(key, value) }}
-      /> : <AdminDashboardPage dashboard={dashboard} error={dashboardError} onRetry={() => { void retryDashboard() }} />}
-    </Suspense>
-  )
+      />
+  const handleLogout = () => {
+    scanSessionRef.current += 1
+    clearAuthToken()
+    setUser(null)
+    setSession(false)
+    setAuthLoading(false)
+    setLastScan(null)
+    setScanLog([])
+    setScanLoading(false)
+    setScanFlash(null)
+    lastScanAttemptRef.current = null
+    navigate('/login', { replace: true })
+  }
 
   return (
     <>
-      <div id="app">
-        {page === 'store' ? storeContent : page === 'admin' && session ? (
-          <div className="admin">
-            <AdminSidebar page={adminPage} scanMode={scanMode} onLogout={() => {
-              scanSessionRef.current += 1
-              clearAuthToken()
-              setUser(null)
-              setSession(false)
-              setLastScan(null)
-              setScanLog([])
-              setScanLoading(false)
-              setScanFlash(null)
-              lastScanAttemptRef.current = null
-              window.location.hash = '#/login'
-            }} />
-            <main className="main"><div className="topbar"><div><h1>{title}</h1><div className="muted">{adminPage === 'dashboard' ? 'Overall analytics for products, stock and sales' : 'Manage products, stock and store lookup values'}</div></div>
-              {adminPage === 'dashboard' ? <div><a className="btn" href="#/admin/scan">Scan barcode</a> {canManage ? <button className="btn primary" onClick={openNewProduct}>+ Add product</button> : null}</div> : null}
-            </div>{inventoryError ? <div className="scan-err">{inventoryError} <button className="btn sm" onClick={() => void refreshInventory()}>Retry</button></div> : null}
-              {inventoryLoading && !inventory.products.length ? <div className="empty">Loading inventory…</div> : adminContent}</main>
-          </div>
-        ) : <Suspense fallback={<div className="empty" role="status">Loading sign-in…</div>}><LoginPage error={loginError} loading={loginLoading} onSubmit={handleLogin} /></Suspense>}
-      </div>
+      <AppRouter
+        session={session}
+        authLoading={authLoading}
+        user={user}
+        loginPage={<LoginPage error={loginError} loading={loginLoading} onSubmit={handleLogin} />}
+        storePage={storeContent}
+        storeProductPage={storeProductContent}
+        adminPages={{
+          dashboard: adminDashboardContent,
+          products: adminProductsContent,
+          inventory: adminInventoryContent,
+          scan: barcodeScanContent,
+          masters: adminMastersContent,
+        }}
+        adminLayoutProps={{
+          role: user?.role ?? 'sales',
+          scanMode,
+          canManage,
+          inventoryError,
+          inventoryLoading,
+          hasInventory: inventory.products.length > 0,
+          onLogout: handleLogout,
+          onAddProduct: openNewProduct,
+          onRetryInventory: () => { void refreshInventory() },
+        }}
+      />
       <div id="toasts" aria-live="polite">{toasts.map((toast) => <div key={toast.id} className={`toast ${toast.kind}`}>{toast.message}</div>)}</div>
       {modal?.type === 'product' ? (
         <Suspense fallback={<div className="modal-bg" role="status" aria-live="polite"><div className="modal"><div className="empty">Loading product editor…</div></div></div>}>

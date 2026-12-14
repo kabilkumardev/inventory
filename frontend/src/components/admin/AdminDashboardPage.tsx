@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import ProductIllustration from '../ProductIllustration'
 import type { DashboardDto } from '../../services/inventoryApi'
 import { getAge, money } from '../../utils/inventory'
@@ -50,7 +51,7 @@ export default function AdminDashboardPage({ dashboard, error, onRetry }: AdminD
         <div className="card"><h3>Low stock alerts</h3>{report.lowStock.length ? <ul className="list">{report.lowStock.map((item) => <li key={item.variantId}>
           <div className="thumb"><ProductIllustration type={item.category || ''} color={item.label.split(' / ')[1] || 'Blue'} /></div><div className="grow"><b>{item.name}</b><div className="muted small">{item.label} · {item.barcode}</div></div>
           <span className={`pill ${item.stockQty === 0 ? 'bad' : 'warn'}`}>{item.stockQty === 0 ? 'Out' : `${item.stockQty} left`}</span>
-        </li>)}</ul> : <div className="empty">All good — nothing is running low.</div>}<div style={{ marginTop: 8 }}><a href="#/admin/inventory" className="small">Open inventory →</a></div></div>
+        </li>)}</ul> : <div className="empty">All good — nothing is running low.</div>}<div style={{ marginTop: 8 }}><Link to="/admin/inventory" className="small">Open inventory →</Link></div></div>
         <div className="card"><h3>Revenue by brand</h3>{report.revenueByBrand.map((item) => <div className="hbar" key={item.id}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxBrandRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}</div>
         <div className="card"><h3>Recent stock movements</h3><div className="table-wrap"><table><tbody>{report.recentMovements.map((move) => <tr key={move.id}>
           <td><b>{move.name}</b><div className="muted small">{move.label} · {move.barcode} · {getAge(Date.parse(move.createdAt))}</div></td><td><span className={`pill ${move.reason === 'sale' ? 'warn' : move.reason === 'stock_in' || move.reason === 'opening' ? 'ok' : move.reason === 'damaged' ? 'bad' : 'acc'}`}>{reasonLabel(move.reason)}</span></td>

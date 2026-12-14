@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 interface StoreHeaderProps {
   active: string
   categories: Array<{ id: number; name: string; productCount: number }>
@@ -10,11 +12,11 @@ export default function StoreHeader({ active, categories, bagCount, onCategoryCh
 
   return (
     <header className="store-head"><div className="in">
-      <a href="#/store" className="brand" onClick={() => onCategoryChange('All')}><div className="logo-mark">JK</div><b>Jaya Krishna</b></a>
+      <Link to="/store" className="brand" onClick={() => onCategoryChange('All')}><div className="logo-mark">JK</div><b>Jaya Krishna</b></Link>
       <nav className="store-nav">{categoryNames.map((type) => (
-        <a key={type} href="#/store" className={active === type ? 'active' : ''} onClick={() => onCategoryChange(type)}>{type === 'All' ? 'All products' : type}</a>
+        <Link key={type} to="/store" className={active === type ? 'active' : ''} onClick={() => onCategoryChange(type)}>{type === 'All' ? 'All products' : type}</Link>
       ))}</nav>
-      <div className="grow" /><span className="bag">Bag ({bagCount})</span><a className="btn sm" href="#/login">Admin</a>
+      <div className="grow" /><span className="bag">Bag ({bagCount})</span><Link className="btn sm" to="/login">Admin</Link>
     </div></header>
   )
 }

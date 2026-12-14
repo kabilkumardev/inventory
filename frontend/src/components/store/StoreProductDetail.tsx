@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { Product, Variant } from '../../types/inventory'
 import { colorFor } from '../../data/seedData'
 import { isLow, labelVariant, money } from '../../utils/inventory'
@@ -34,8 +35,8 @@ export default function StoreProductDetail({
 }: StoreProductDetailProps) {
   const header = <StoreHeader active={category} categories={categories} bagCount={bagCount} onCategoryChange={onCategoryChange} />
   if (loading) return <>{header}<main className="store"><div className="empty">Loading product…</div></main></>
-  if (error) return <>{header}<main className="store"><div className="scan-err">{error}</div><a href="#/store">Back to store</a></main></>
-  if (!product || product.id !== productId) return <>{header}<main className="store"><div className="empty">Product not found. <a href="#/store">Back to store</a></div></main></>
+  if (error) return <>{header}<main className="store"><div className="scan-err">{error}</div><Link to="/store">Back to store</Link></main></>
+  if (!product || product.id !== productId) return <>{header}<main className="store"><div className="empty">Product not found. <Link to="/store">Back to store</Link></div></main></>
 
   const initial = product.variants.find((variant) => variant.stock > 0) || product.variants[0]
   const selectedVariant = product.variants.find((variant) => variant.color === selection?.color && variant.size === selection?.size && variant.material === selection?.material) || initial
@@ -59,7 +60,7 @@ export default function StoreProductDetail({
     <>
       <StoreHeader active={product.type} categories={categories} bagCount={bagCount} onCategoryChange={onCategoryChange} />
       <main className="store">
-        <nav className="crumbs"><a href="#/store" onClick={() => onCategoryChange('All')}>Store</a> / <a href="#/store" onClick={() => onCategoryChange(product.type)}>{product.type}</a> / {product.name}</nav>
+        <nav className="crumbs"><Link to="/store" onClick={() => onCategoryChange('All')}>Store</Link> / <Link to="/store" onClick={() => onCategoryChange(product.type)}>{product.type}</Link> / {product.name}</nav>
         <div className="detail">
           <div className="gallery"><div className="img"><ProductIllustration type={product.type} color={selectedVariant.color} /></div></div>
           <div className="dinfo">
