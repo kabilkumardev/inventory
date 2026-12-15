@@ -200,6 +200,7 @@ const emptyMasters = (): Masters => ({
   subcategories: {},
   sizeSystems: {},
   colors: [],
+  colorHex: {},
   materials: [],
   ids: {
     categories: {},
@@ -245,6 +246,7 @@ export function mapMasters(dto: MastersDto): Masters {
       system.sizes.filter((item) => item.isActive !== false).map((item) => item.name),
     ])),
     colors: dto.colors.filter((item) => item.isActive !== false).map((item) => item.name),
+    colorHex: Object.fromEntries(dto.colors.map((item) => [item.name, item.hexCode])),
     materials: dto.materials.filter((item) => item.isActive !== false).map((item) => item.name),
     ids,
   }
@@ -545,13 +547,13 @@ export async function scanInventory(barcode: string, mode: Mode, qty: number): P
   }
 }
 
-export async function createMaster(kind: string, name: string, masters: Masters, key: string): Promise<void> {
+export async function createMaster(kind: string, name: string, masters: Masters, key: string, hexCode?: string): Promise<void> {
   const ids = masters.ids
   const body: Record<string, unknown> = { name }
   if (key.startsWith('sub:')) body.categoryId = ids?.categories[key.slice(4)]
   else if (key.startsWith('size:')) body.sizeSystemId = ids?.sizeSystems[key.slice(5)]
   else if (kind === 'categories') body.defaultSizeSystemId = null
-  else if (kind === 'colors') body.hexCode = null
+  else if (kind === 'colors') body.hexCode = hexCode || null
   await apiRequest(`/masters/${kind}`, { method: 'POST', body })
 }
 

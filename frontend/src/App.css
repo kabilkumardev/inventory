@@ -86,6 +86,9 @@ tbody tr:last-child td{border-bottom:0}
 .side nav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .scan-ind{font-size:12px;color:var(--muted);padding:8px 10px;background:var(--surface2);border-radius:8px}
+.scanner-status-card{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.scanner-status-dot{width:12px;height:12px;border-radius:50%;background:var(--warn);flex:none}
+.scanner-status-card.detected .scanner-status-dot{background:var(--ok)}
 .main{padding:24px;min-width:0}
 .topbar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:20px;flex-wrap:wrap}
 .topbar h1{margin:0;font-size:22px}
@@ -121,6 +124,10 @@ tbody tr:last-child td{border-bottom:0}
 .tag button{border:0;background:none;color:var(--muted);font-size:16px;line-height:1;padding:0 5px;border-radius:50%}
 .tag button:hover{color:var(--bad)}
 .m-add{display:flex;gap:8px;margin-top:12px}
+.m-color-add{align-items:flex-end}
+.m-color-name{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.m-color-picker{display:flex;flex-direction:column;gap:4px}
+.m-color-picker input{width:44px;height:38px;padding:3px;cursor:pointer}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .seg-btn{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px}
 .seg-btn span{font-size:12px;color:var(--muted)}

@@ -6,10 +6,11 @@ import { getAge, money } from '../../utils/inventory'
 interface AdminDashboardPageProps {
   dashboard: DashboardDto | null
   error: string
+  scannerDetected: boolean
   onRetry: () => void
 }
 
-export default function AdminDashboardPage({ dashboard, error, onRetry }: AdminDashboardPageProps) {
+export default function AdminDashboardPage({ dashboard, error, scannerDetected, onRetry }: AdminDashboardPageProps) {
   if (!dashboard) return <div className={error ? 'scan-err' : 'empty'}>{error || 'Loading dashboard…'}</div>
 
   const report = dashboard
@@ -34,6 +35,14 @@ export default function AdminDashboardPage({ dashboard, error, onRetry }: AdminD
   return (
     <>
       {error ? <div className="scan-err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div> : null}
+      <div className={`scanner-status-card${scannerDetected ? ' detected' : ''}`} role="status" aria-live="polite">
+        <span className="scanner-status-dot" aria-hidden="true" />
+        <div><b>Barcode scanner: {scannerDetected ? 'Detected' : 'Not detected'}</b>
+          <div className="muted small">{scannerDetected
+            ? 'Barcode input was detected during this session.'
+            : 'Scan a barcode to check the scanner. A USB scanner cannot be verified while idle.'}</div>
+        </div>
+      </div>
       <div className="tiles">{tiles.map(([title, number, note, style]) => <div key={title} className={`tile ${style}`}><div className="label">{title}</div><div className="value">{number}</div><div className="muted small">{note}</div></div>)}</div>
       <div className="grid2">
         <div className="card"><h3>Sales — last 7 days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>

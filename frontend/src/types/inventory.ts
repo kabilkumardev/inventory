@@ -60,6 +60,7 @@ export interface Masters {
   subcategories: Record<string, string[]>
   sizeSystems: Record<string, string[]>
   colors: string[]
+  colorHex?: Record<string, string | null>
   materials: string[]
   ids?: MasterIds
 }

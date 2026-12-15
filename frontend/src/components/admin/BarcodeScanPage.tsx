@@ -10,6 +10,7 @@ type LastScan = ScanResult | { barcode: string; error: string } | null
 interface BarcodeScanPageProps {
   allVariants: InventoryRow[]
   canManage: boolean
+  scannerDetected: boolean
   mode: Mode
   qty: number
   code: string
@@ -26,7 +27,7 @@ interface BarcodeScanPageProps {
 }
 
 export default function BarcodeScanPage({
-  allVariants, canManage, mode, qty, code, lastScan, log, loading, flash, inputRef,
+  allVariants, canManage, scannerDetected, mode, qty, code, lastScan, log, loading, flash, inputRef,
   onModeChange, onQtyChange, onCodeChange, onScan, onClearLog,
 }: BarcodeScanPageProps) {
   const modes: Array<[Mode, string, string]> = [
@@ -39,7 +40,16 @@ export default function BarcodeScanPage({
 
   return (
     <div className="grid-main"><div className="stack">
-      <div className="card"><div className="seg">{visibleModes.map(([scanMode, title, description]) => <button key={scanMode} className={`seg-btn m-${scanMode} ${mode === scanMode ? 'active' : ''}`} onClick={() => onModeChange(scanMode)}><b>{title}</b><span>{description}</span></button>)}</div>
+      <div className="card">
+        <div className={`scanner-status-card${scannerDetected ? ' detected' : ''}`} role="status" aria-live="polite">
+          <span className="scanner-status-dot" aria-hidden="true" />
+          <div><b>Barcode scanner: {scannerDetected ? 'Detected' : 'Not detected'}</b>
+            <div className="muted small">{scannerDetected
+              ? 'Barcode input was detected during this session.'
+              : 'Scan a barcode to check the scanner. A USB scanner cannot be verified while idle.'}</div>
+          </div>
+        </div>
+        <div className="seg">{visibleModes.map(([scanMode, title, description]) => <button key={scanMode} className={`seg-btn m-${scanMode} ${mode === scanMode ? 'active' : ''}`} onClick={() => onModeChange(scanMode)}><b>{title}</b><span>{description}</span></button>)}</div>
         <form className="scan-row" onSubmit={(event) => { event.preventDefault(); onScan(code) }}>
           <input ref={inputRef} className="scan-input" value={code} onChange={(event) => onCodeChange(event.target.value)} placeholder="Scan barcode or type code + Enter" autoComplete="off" autoFocus />
           <label className="inline">Qty <input type="number" min="1" value={qty} onChange={(event) => onQtyChange(Math.max(1, Number.parseInt(event.target.value, 10) || 1))} style={{ width: 72 }} /></label>

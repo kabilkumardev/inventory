@@ -116,6 +116,7 @@ function App() {
   const [scanLog, setScanLog] = useState<ScanLog[]>([])
   const [scanLoading, setScanLoading] = useState(false)
   const [scanFlash, setScanFlash] = useState<'success' | 'error' | null>(null)
+  const [scannerDetected, setScannerDetected] = useState(false)
   const [storeCategory, setStoreCategory] = useState('All')
   const [storeBrand, setStoreBrand] = useState('All')
   const [storeQuery, setStoreQuery] = useState('')
@@ -144,6 +145,7 @@ function App() {
       setScanLog([])
       setScanLoading(false)
       setScanFlash(null)
+      setScannerDetected(false)
       lastScanAttemptRef.current = null
       setLoginError('Your session expired. Please sign in again.')
       navigate('/login')
@@ -357,6 +359,9 @@ function App() {
       if (!session || page !== 'admin' || modalOpen) return
       void handleScan(code, scanModeRef.current, scanQtyRef.current)
     },
+    onScannerDetected: () => {
+      if (session && page === 'admin') setScannerDetected(true)
+    },
   })
 
   const allVariants = useMemo(
@@ -464,13 +469,14 @@ function App() {
     if (!key || !value) return
     const list = getMasterList(key)
     if (list.some((item) => item.toLowerCase() === value.toLowerCase())) return notify('Already exists', 'bad')
+    const colorHex = key === 'colors' ? masterInputs['colors:hex'] || '#2e5aac' : undefined
     const kind = key === 'types' ? 'categories'
       : key === 'brands' ? 'brands'
         : key === 'colors' ? 'colors'
           : key === 'materials' ? 'materials'
             : key.startsWith('sub:') ? 'sub-categories' : 'sizes'
     try {
-      await createMaster(kind, value, inventory.masters, key)
+      await createMaster(kind, value, inventory.masters, key, colorHex)
       const refreshed = await syncAfterWrite()
       setMasterInputs((current) => ({ ...current, [key]: '' }))
       if (refreshed) notify(`Added “${value}”`, 'ok')
@@ -516,6 +522,7 @@ function App() {
       setAuthToken(response.token)
       setUser(response.user)
       setSession(true)
+      setScannerDetected(false)
       setAuthLoading(false)
       navigate(response.user.role === 'admin' ? '/admin/dashboard' : '/admin/inventory', { replace: true })
     } catch (error) {
@@ -572,7 +579,7 @@ function App() {
       setDashboardError(apiErrorMessage(error))
     }
   }
-  const adminDashboardContent = <AdminDashboardPage dashboard={dashboard} error={dashboardError} onRetry={() => { void retryDashboard() }} />
+  const adminDashboardContent = <AdminDashboardPage dashboard={dashboard} error={dashboardError} scannerDetected={scannerDetected} onRetry={() => { void retryDashboard() }} />
   const adminProductsContent = <AdminProductsPage
         products={inventory.products}
         types={inventory.masters.types}
@@ -604,6 +611,7 @@ function App() {
   const barcodeScanContent = <BarcodeScanPage
         allVariants={allVariants}
         canManage={canManage}
+        scannerDetected={scannerDetected}
         mode={scanMode}
         qty={scanQty}
         code={scanCode}
@@ -636,6 +644,7 @@ function App() {
     setScanLog([])
     setScanLoading(false)
     setScanFlash(null)
+    setScannerDetected(false)
     lastScanAttemptRef.current = null
     navigate('/login', { replace: true })
   }

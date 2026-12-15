@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Product, Variant } from '../../types/inventory'
 import { colorFor } from '../../data/seedData'
-import { isLow, labelVariant, money } from '../../utils/inventory'
+import { isLow, money } from '../../utils/inventory'
 import ProductCard from '../ProductCard'
 import ProductIllustration from '../ProductIllustration'
 import StoreHeader from '../StoreHeader'
