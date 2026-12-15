@@ -18,7 +18,7 @@ import {
 
 /**
  * Product Management
- *   GET    /products                 list (search name / brand / sub category / barcode, filter by type & brand)
+ *   GET    /products                 list (search name / brand / sub category / SKU / barcode, filter by type & brand)
  *   GET    /products/barcode/:code   lookup a variant by barcode
  *   GET    /products/:id             one product with variants
  *   GET    /products/:id/labels      data for printing barcode labels
@@ -190,7 +190,7 @@ router.get('/', validate({ query: listQuery }), async (_req, res) => {
         {
           id: {
             [Op.in]: sequelize.literal(
-              `(SELECT product_id FROM product_variants WHERE barcode LIKE ${like})`,
+              `(SELECT product_id FROM product_variants WHERE barcode LIKE ${like} OR sku LIKE ${like})`,
             ),
           },
         },

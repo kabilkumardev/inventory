@@ -159,6 +159,58 @@ tbody tr:last-child td{border-bottom:0}
 .sect{font-size:14px;margin:22px 0 8px}
 .vtable td{padding:6px 4px}
 .vtable select,.vtable input{min-width:96px}
+.billing-page{display:flex;flex-direction:column;gap:16px}
+.billing-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:16px;align-items:start}
+.billing-card-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.billing-card-title h2,.billing-section-heading{font-size:16px;margin:0 0 4px}
+.billing-card-title p{margin:0}
+.billing-scan-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.billing-scan-form input{font-size:17px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.billing-search-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,.6fr) minmax(135px,.6fr);gap:8px}
+.billing-product-results{max-height:430px;overflow:auto;margin-top:12px}
+.billing-product{padding:12px 0;border-bottom:1px solid var(--border)}
+.billing-product:last-child{border-bottom:0}
+.billing-product-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.billing-variants{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.billing-variant{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:10px}
+.billing-variant:hover{border-color:var(--accent);background:var(--accent-soft)}
+.billing-variant:disabled{opacity:.55;cursor:not-allowed}
+.billing-variant small{color:var(--muted)}
+.billing-variant .btn{margin-top:4px}
+.billing-cart-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:30px 12px;text-align:center}
+.billing-empty-icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:24px}
+.billing-cart-table{min-width:680px}
+.billing-cart-table td,.billing-cart-table th{padding:9px 6px}
+.billing-qty{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.billing-qty .btn{flex:none}
+.billing-qty input{width:48px;text-align:center;padding:6px 2px;-moz-appearance:textfield}
+.billing-qty input::-webkit-inner-spin-button{-webkit-appearance:none}
+.billing-discount{width:76px;text-align:right}
+.billing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.billing-section-heading{margin:0 0 12px}
+.billing-payments{display:flex;flex-direction:column;gap:10px}
+.billing-payment-row{display:grid;grid-template-columns:minmax(115px,.8fr) minmax(120px,1fr) auto auto;align-items:end;gap:8px;padding:10px;background:var(--surface2);border-radius:9px}
+.billing-confirm{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;padding-bottom:9px}
+.billing-confirm input{width:18px;height:18px}
+.billing-summary{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border);margin-top:14px;padding-top:12px}
+.billing-summary>div,.receipt-totals>div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.billing-grand,.receipt-grand{font-size:18px;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.billing-complete{margin-top:14px}
+.billing-payment-hint{margin-top:8px;text-align:center}
+.billing-error{margin-top:10px}
+.billing-notice{padding:10px 12px;background:var(--ok-soft);color:var(--ok);border-radius:8px;font-weight:600}
+.camera-panel{margin-top:12px;text-align:center}
+.camera-video{width:100%;max-height:300px;background:#111;border-radius:10px;object-fit:contain}
+.receipt-print{margin-top:16px}
+.receipt-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}
+.receipt-head h2{margin:2px 0;font-size:20px}
+.receipt-actions{display:flex;gap:8px}
+.receipt-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 0 16px}
+.receipt-totals{display:flex;flex-direction:column;gap:7px;max-width:380px;margin:14px 0 16px auto}
+.sales-history-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px;gap:10px;margin-bottom:12px}
+.sales-history-count{margin-bottom:8px}
+.sales-history-pages{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:12px}
+#invoice-print-root{display:none}
 #toasts{position:fixed;bottom:16px;right:16px;left:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:60;pointer-events:none}
 .toast{background:var(--text);color:var(--surface);padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:360px;font-weight:500;animation:pop .18s ease-out}
 .toast.ok{background:var(--ok);color:#fff} .toast.bad{background:var(--bad);color:#fff}
@@ -218,12 +270,30 @@ tbody tr:last-child td{border-bottom:0}
   .seg{grid-template-columns:minmax(0,1fr)}
   .tools-right input{width:100%}
 }
+@media (max-width:1100px){
+  .billing-workspace{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:650px){
+  .billing-scan-form{grid-template-columns:minmax(0,1fr) auto}
+  .billing-scan-form .btn:last-child{grid-column:1/-1}
+  .billing-search-filters{grid-template-columns:minmax(0,1fr)}
+  .billing-fields,.receipt-meta{grid-template-columns:minmax(0,1fr)}
+  .billing-payment-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .billing-payment-row .billing-confirm{grid-column:1/-1}
+  .sales-history-toolbar{grid-template-columns:minmax(0,1fr)}
+  .receipt-head{flex-direction:column}
+  .receipt-actions{width:100%}
+  .receipt-actions .btn{flex:1}
+}
 #app{min-height:100vh}
 #print-area{display:none}
 @page{margin:8mm}
 @media print{
   #app,#modal,#toasts,.modal-bg{display:none!important}
   #print-area{display:block!important}
+  #invoice-print-root{display:block!important;position:fixed;inset:0;z-index:9999;background:#fff;color:#111;padding:12mm}
+  #invoice-print-root .receipt-print{border:0;border-radius:0;color:#111;background:#fff;padding:0}
+  #invoice-print-root .receipt-actions{display:none}
   #print-area .labels{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   #print-area .label-box{border:1px solid #999;border-radius:0;padding:6px;font-size:10px}
   #print-area .barcode-image{height:42px}

@@ -9,6 +9,46 @@ interface Page<T> extends Envelope<T[]> {
   meta: { page: number; limit: number; total: number }
 }
 
+export type SalePaymentMethod = 'cash' | 'upi' | 'card'
+
+export interface SaleDto {
+  id: number
+  invoiceNumber: string
+  paymentStatus: 'paid'
+  customerName: string | null
+  customerPhone: string | null
+  storeAddress: string | null
+  storePhone: string | null
+  subtotal: string
+  discountTotal: string
+  gstTotal: string
+  grandTotal: string
+  amountReceived: string
+  changeDue: string
+  createdAt: string
+  items?: Array<{
+    id: number
+    productName: string
+    sku: string
+    barcode: string
+    variantLabel: string
+    unitPrice: string
+    quantity: number
+    discountPercent: string
+    discountAmount: string
+    gstPercent: string
+    taxableAmount: string
+    gstAmount: string
+    lineTotal: string
+  }>
+  payments?: Array<{
+    id: number
+    method: SalePaymentMethod
+    amount: string
+    confirmed: boolean
+  }>
+}
+
 interface RefDto {
   id: number
   name: string
@@ -264,6 +304,7 @@ function mapVariant(dto: VariantDto): Variant {
     materialId: dto.materialId,
     stock: dto.stockQty,
     sold: dto.soldQty,
+    sku: dto.sku,
     barcode: dto.barcode,
     mrp: Number(dto.mrp),
     sellingPrice: Number(dto.sellingPrice),
@@ -288,6 +329,60 @@ function mapProductBase(dto: ProductBaseDto): Omit<Product, 'variants' | 'price'
     gstPercent: Number(dto.gstPercent || 0),
     showInStore: dto.showInStore,
   }
+}
+
+export async function searchPosProducts(input: {
+  q?: string
+  categoryId?: number
+  brandId?: number
+}): Promise<Product[]> {
+  const query = new URLSearchParams({ page: '1', limit: '100' })
+  if (input.q) query.set('q', input.q)
+  if (input.categoryId) query.set('categoryId', String(input.categoryId))
+  if (input.brandId) query.set('brandId', String(input.brandId))
+  const response = await apiRequest<Page<ProductDto>>(`/products?${query}`)
+  return response.data.map(mapProduct)
+}
+
+export async function lookupPosBarcode(barcode: string): Promise<{ product: Product; variant: Variant }> {
+  const response = await apiRequest<Envelope<VariantDto>>(`/products/barcode/${encodeURIComponent(barcode)}`)
+  const dto = response.data
+  if (!dto.product) throw new Error('The barcode response did not include product details.')
+  return { product: mapProduct({ ...dto.product, variants: [dto], price: Number(dto.sellingPrice), totalStock: dto.stockQty, totalSold: dto.soldQty }), variant: mapVariant(dto) }
+}
+
+export interface CreateSaleInput {
+  requestId: string
+  customerName?: string
+  customerPhone?: string
+  storeAddress?: string
+  storePhone?: string
+  items: Array<{ barcode: string; quantity: number; discountPercent: number }>
+  payments: Array<{ method: SalePaymentMethod; amountCents: number; confirmed: boolean }>
+}
+
+export async function createSale(input: CreateSaleInput): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>('/billing', { method: 'POST', body: input })
+  return response.data
+}
+
+export async function listSales(input: {
+  q?: string
+  from?: string
+  to?: string
+  page?: number
+  limit?: number
+}): Promise<{ data: SaleDto[]; meta: { page: number; limit: number; total: number } }> {
+  const query = new URLSearchParams({ page: String(input.page || 1), limit: String(input.limit || 20) })
+  if (input.q) query.set('q', input.q)
+  if (input.from) query.set('from', input.from)
+  if (input.to) query.set('to', input.to)
+  return apiRequest(`/billing?${query}`)
+}
+
+export async function getSale(id: number): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`)
+  return response.data
 }
 
 export function mapProduct(dto: ProductDto): Product {

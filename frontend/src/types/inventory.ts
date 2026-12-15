@@ -9,6 +9,7 @@ export interface Variant {
   materialId?: number | null
   stock: number
   sold: number
+  sku?: string
   barcode: string
   mrp?: number
   sellingPrice?: number

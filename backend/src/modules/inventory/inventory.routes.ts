@@ -47,6 +47,7 @@ router.get('/', validate({ query: listQuery }), async (_req, res) => {
     conditions.push({
       [Op.or]: [
         { barcode: { [Op.like]: `%${q}%` } },
+        { sku: { [Op.like]: `%${q}%` } },
         { '$product.name$': { [Op.like]: `%${q}%` } },
         { '$product.brand.name$': { [Op.like]: `%${q}%` } },
         { '$size.name$': { [Op.like]: `%${q}%` } },

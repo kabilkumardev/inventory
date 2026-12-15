@@ -8,6 +8,8 @@ const pageTitles: Record<string, string> = {
   products: 'Product Management',
   inventory: 'Inventory',
   scan: 'Barcode Scan',
+  billing: 'Billing / POS',
+  sales: 'Sales History',
   masters: 'Masters / Settings',
 }
 
@@ -33,9 +35,14 @@ export default function AdminLayout({
 
   return (
     <div className="admin">
-      <AdminSidebar role={role} scanMode={scanMode} onLogout={onLogout} />
+      <AdminSidebar
+        role={role}
+        scanMode={scanMode}
+        scannerHint={page === 'billing' ? 'POS scanner adds items to the bill' : page === 'sales' ? 'Completed invoices only' : undefined}
+        onLogout={onLogout}
+      />
       <main className="main">
-        <div className="topbar"><div><h1>{title}</h1><div className="muted">{page === 'dashboard' ? 'Overall analytics for products, stock and sales' : 'Manage products, stock and store lookup values'}</div></div>
+        <div className="topbar"><div><h1>{title}</h1><div className="muted">{page === 'dashboard' ? 'Overall analytics for products, stock and sales' : page === 'billing' ? 'Scan items, take payment, and print customer receipts' : page === 'sales' ? 'Find completed invoices and reprint customer receipts' : 'Manage products, stock and store lookup values'}</div></div>
           {page === 'dashboard' ? <div><Link className="btn" to="/admin/scan">Scan barcode</Link> {canManage ? <button className="btn primary" onClick={onAddProduct}>+ Add product</button> : null}</div> : null}
         </div>
         {inventoryError ? <div className="scan-err">{inventoryError} <button className="btn sm" onClick={onRetryInventory}>Retry</button></div> : null}

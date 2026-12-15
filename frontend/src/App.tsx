@@ -42,6 +42,8 @@ const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPag
 const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
 const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
 const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
+const BillingPage = lazy(() => import('./components/admin/BillingPage'))
+const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
 const LoginPage = lazy(() => import('./components/LoginPage'))
 const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
 const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
@@ -356,11 +358,11 @@ function App() {
 
   useBarcodeScanner({
     onScan: (code) => {
-      if (!session || page !== 'admin' || modalOpen) return
+      if (!session || page !== 'admin' || adminPage !== 'scan' || modalOpen) return
       void handleScan(code, scanModeRef.current, scanQtyRef.current)
     },
     onScannerDetected: () => {
-      if (session && page === 'admin') setScannerDetected(true)
+      if (session && page === 'admin' && adminPage === 'scan') setScannerDetected(true)
     },
   })
 
@@ -634,6 +636,12 @@ function App() {
         onSubmit={submitMaster}
         onRemove={(key, value) => { void removeMaster(key, value) }}
       />
+  const billingContent = <BillingPage
+    masters={inventory.masters}
+    role={user?.role ?? 'sales'}
+    onSaleComplete={syncAfterWrite}
+  />
+  const salesHistoryContent = <SalesHistoryPage />
   const handleLogout = () => {
     scanSessionRef.current += 1
     clearAuthToken()
@@ -663,6 +671,8 @@ function App() {
           products: adminProductsContent,
           inventory: adminInventoryContent,
           scan: barcodeScanContent,
+          billing: billingContent,
+          sales: salesHistoryContent,
           masters: adminMastersContent,
         }}
         adminLayoutProps={{

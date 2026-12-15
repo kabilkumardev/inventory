@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { sequelize } from '../models';
 import authRoutes from '../modules/auth/auth.routes';
+import billingRoutes from '../modules/billing/billing.routes';
 import dashboardRoutes from '../modules/dashboard/dashboard.routes';
 import inventoryRoutes from '../modules/inventory/inventory.routes';
 import masterRoutes from '../modules/masters/masters.routes';
@@ -18,12 +19,12 @@ router.use('/auth', authRoutes);
 router.use('/products', productRoutes);
 router.use('/masters', masterRoutes);
 router.use('/inventory', inventoryRoutes);
+router.use('/billing', billingRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/store', storeRoutes); // public customer-facing API
 
 // Next modules (per SRS):
 // router.use('/employees', employeeRoutes);
-// router.use('/billing', billingRoutes);
 // router.use('/incentives', incentiveRoutes);
 // router.use('/reports', reportRoutes);
 
