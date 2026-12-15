@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import AppRouter from './routes/AppRouter'
 import type { StoreDetailSelection } from './components/store/StoreProductDetail'
 import useBarcodeScanner from './hooks/useBarcodeScanner'
 import useInventory from './hooks/useInventory'
+import useStorefront from './hooks/useStorefront'
 import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
 import { labelVariant } from './utils/inventory'
@@ -22,10 +23,6 @@ import {
   deleteProduct as deleteProductApi,
   getDashboard,
   getProductLabels,
-  getStoreProduct,
-  listStoreBrands,
-  listStoreCategories,
-  listStoreProducts,
   saveProduct as saveProductApi,
   scanInventory,
   setInventoryStock,
@@ -84,6 +81,28 @@ function App() {
   const page = routeParts[0] || 'login'
   const adminPage = routeParts[1] || 'dashboard'
   const routeId = useMatch('/store/p/:productId')?.params.productId
+  const {
+    categories: storeCategories,
+    brands: storeBrands,
+    products: storeProducts,
+    product: storeProduct,
+    loading: storeLoading,
+    error: storeError,
+    detailLoading: storeDetailLoading,
+    detailError: storeDetailError,
+    category: storeCategory,
+    setCategory: setStoreCategory,
+    brand: storeBrand,
+    setBrand: setStoreBrand,
+    query: storeQuery,
+    setQuery: setStoreQuery,
+    sort: storeSort,
+    setSort: setStoreSort,
+  } = useStorefront({
+    isStorePage: page === 'store',
+    isProductPage: adminPage === 'p',
+    productId: routeId,
+  })
   const [session, setSession] = useState(() => Boolean(getAuthToken()))
   const [authLoading, setAuthLoading] = useState(() => Boolean(getAuthToken()))
   const [user, setUser] = useState<ApiUser | null>(null)
@@ -97,14 +116,6 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null)
   const [dashboardError, setDashboardError] = useState('')
-  const [storeCategories, setStoreCategories] = useState<Array<{ id: number; name: string; productCount: number }>>([])
-  const [storeBrands, setStoreBrands] = useState<Array<{ id: number; name: string }>>([])
-  const [storeProducts, setStoreProducts] = useState<Product[]>([])
-  const [storeProduct, setStoreProduct] = useState<Product | null>(null)
-  const [storeLoading, setStoreLoading] = useState(false)
-  const [storeError, setStoreError] = useState('')
-  const [storeDetailLoading, setStoreDetailLoading] = useState(false)
-  const [storeDetailError, setStoreDetailError] = useState('')
   const [productQuery, setProductQuery] = useState('')
   const [productType, setProductType] = useState('All')
   const [inventoryQuery, setInventoryQuery] = useState('')
@@ -119,15 +130,10 @@ function App() {
   const [scanLoading, setScanLoading] = useState(false)
   const [scanFlash, setScanFlash] = useState<'success' | 'error' | null>(null)
   const [scannerDetected, setScannerDetected] = useState(false)
-  const [storeCategory, setStoreCategory] = useState('All')
-  const [storeBrand, setStoreBrand] = useState('All')
-  const [storeQuery, setStoreQuery] = useState('')
-  const [storeSort, setStoreSort] = useState('featured')
   const [bag, setBag] = useState(0)
   const [selection, setSelection] = useState<Record<string, StoreDetailSelection>>({})
   const [quantity, setQuantity] = useState(1)
   const [masterInputs, setMasterInputs] = useState<Record<string, string>>({})
-  const [storeFiltersReady, setStoreFiltersReady] = useState(false)
   const scanModeRef = useRef(scanMode)
   const scanQtyRef = useRef(scanQty)
   const scanInputRef = useRef<HTMLInputElement>(null)
@@ -136,6 +142,13 @@ function App() {
   const modalOpen = modal !== null
 
   const canManage = user?.role === 'admin' || user?.role === 'manager'
+  const setAuthenticatedUser = useCallback((nextUser: ApiUser) => {
+    setUser(nextUser)
+    if (nextUser.role === 'sales') {
+      setScanMode('out')
+      setDecreaseReason('Sale')
+    }
+  }, [])
 
   useEffect(() => {
     const expireSession = () => {
@@ -160,7 +173,7 @@ function App() {
     if (!getAuthToken()) return
     let active = true
     apiRequest<{ user: ApiUser }>('/auth/me').then((response) => {
-      if (active) setUser(response.user)
+      if (active) setAuthenticatedUser(response.user)
     }).catch((error: unknown) => {
       if (!active) return
       if (error instanceof ApiError && error.status === 401) {
@@ -176,7 +189,7 @@ function App() {
       if (active) setAuthLoading(false)
     })
     return () => { active = false }
-  }, [])
+  }, [setAuthenticatedUser])
 
   useEffect(() => {
     if (!session || page !== 'admin' || adminPage !== 'dashboard') return
@@ -191,54 +204,6 @@ function App() {
     })
     return () => { active = false }
   }, [session, page, adminPage])
-
-  useEffect(() => {
-    if (page !== 'store') return
-    let active = true
-    Promise.all([listStoreCategories(), listStoreBrands()]).then(([categories, brands]) => {
-      if (!active) return
-      setStoreCategories(categories)
-      setStoreBrands(brands)
-      setStoreFiltersReady(true)
-    }).catch((error: unknown) => {
-      if (active) setStoreError(apiErrorMessage(error))
-    })
-    return () => { active = false }
-  }, [page])
-
-  useEffect(() => {
-    if (page !== 'store' || adminPage === 'p' || !storeFiltersReady) return
-    let active = true
-    setStoreLoading(true)
-    setStoreError('')
-    const categoryId = storeCategories.find((category) => category.name === storeCategory)?.id
-    const brandId = storeBrands.find((brand) => brand.name === storeBrand)?.id
-    const sort = storeSort === 'low' ? 'price_asc' : storeSort === 'high' ? 'price_desc' : storeSort as 'featured' | 'popular'
-    listStoreProducts({ categoryId, brandId, q: storeQuery.trim(), sort }).then((products) => {
-      if (active) setStoreProducts(products)
-    }).catch((error: unknown) => {
-      if (active) setStoreError(apiErrorMessage(error))
-    }).finally(() => {
-      if (active) setStoreLoading(false)
-    })
-    return () => { active = false }
-  }, [page, adminPage, storeFiltersReady, storeCategories, storeBrands, storeCategory, storeBrand, storeQuery, storeSort])
-
-  useEffect(() => {
-    if (page !== 'store' || adminPage !== 'p' || !routeId) return
-    let active = true
-    setStoreDetailLoading(true)
-    setStoreDetailError('')
-    setStoreProduct(null)
-    getStoreProduct(routeId).then((product) => {
-      if (active) setStoreProduct(product)
-    }).catch((error: unknown) => {
-      if (active) setStoreDetailError(apiErrorMessage(error))
-    }).finally(() => {
-      if (active) setStoreDetailLoading(false)
-    })
-    return () => { active = false }
-  }, [page, adminPage, routeId])
 
   useEffect(() => {
     document.body.classList.toggle('noscroll', modalOpen)
@@ -261,13 +226,6 @@ function App() {
     const timer = window.setTimeout(() => setScanFlash(null), 420)
     return () => window.clearTimeout(timer)
   }, [scanFlash])
-  useEffect(() => {
-    if (user?.role === 'sales') {
-      setScanMode('out')
-      setDecreaseReason('Sale')
-    }
-  }, [user])
-
   const notify = (message: string, kind: ToastMessage['kind'] = '') => {
     const id = Date.now() + Math.random()
     setToasts((current) => [...current, { id, message, kind }])
@@ -522,7 +480,7 @@ function App() {
         authenticated: false,
       })
       setAuthToken(response.token)
-      setUser(response.user)
+      setAuthenticatedUser(response.user)
       setSession(true)
       setScannerDetected(false)
       setAuthLoading(false)

@@ -1,7 +1,7 @@
-import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Masters, Product, Variant } from '../../types/inventory'
 import { apiErrorMessage } from '../../services/api'
+import useBarcodeCamera from '../../hooks/useBarcodeCamera'
 import {
   createSale,
   lookupPosBarcode,
@@ -43,7 +43,6 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
   const [barcodeLoading, setBarcodeLoading] = useState(false)
   const [barcodeError, setBarcodeError] = useState('')
   const [cameraOpen, setCameraOpen] = useState(false)
-  const [cameraError, setCameraError] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -56,12 +55,7 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
   const [completedSale, setCompletedSale] = useState<SaleDto | null>(null)
   const [notice, setNotice] = useState('')
   const barcodeInputRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
   const cartRef = useRef<CartLine[]>([])
-  const scannerRef = useRef(new BrowserMultiFormatReader())
-  const controlsRef = useRef<IScannerControls | null>(null)
-  const lastCameraCodeRef = useRef('')
-  const cameraClearTimerRef = useRef<number | null>(null)
   const totals = useMemo(() => calculateCart(cart), [cart])
   const receivedCents = payments.reduce((sum, payment) => {
     const amount = Number(payment.amount)
@@ -123,6 +117,10 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
       setBarcodeLoading(false)
     }
   }, [addProduct])
+  const handleCameraBarcode = useCallback((code: string) => {
+    void addByBarcode(code, 'camera')
+  }, [addByBarcode])
+  const { videoRef, error: cameraError, clearError: clearCameraError } = useBarcodeCamera(cameraOpen, handleCameraBarcode)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -158,54 +156,6 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
     localStorage.setItem('jk-store-address', storeAddress)
     localStorage.setItem('jk-store-phone', storePhone)
   }, [storeAddress, storePhone])
-
-  useEffect(() => {
-    if (!cameraOpen) return
-    let active = true
-    const video = videoRef.current
-    const startCamera = async () => {
-      try {
-        if (!video) return
-        controlsRef.current = await scannerRef.current.decodeFromVideoDevice(
-          undefined,
-          video,
-          (result) => {
-            const scanned = result?.getText().trim()
-            if (!active) return
-            if (!scanned) {
-              if (lastCameraCodeRef.current && cameraClearTimerRef.current === null) {
-                cameraClearTimerRef.current = window.setTimeout(() => {
-                  lastCameraCodeRef.current = ''
-                  cameraClearTimerRef.current = null
-                }, 600)
-              }
-              return
-            }
-            if (cameraClearTimerRef.current !== null) {
-              window.clearTimeout(cameraClearTimerRef.current)
-              cameraClearTimerRef.current = null
-            }
-            if (scanned === lastCameraCodeRef.current) return
-            lastCameraCodeRef.current = scanned
-            void addByBarcode(scanned, 'camera')
-          },
-        )
-      } catch (error) {
-        if (active) setCameraError(apiErrorMessage(error))
-      }
-    }
-    void startCamera()
-    return () => {
-      active = false
-      controlsRef.current?.stop()
-      controlsRef.current = null
-      if (cameraClearTimerRef.current !== null) window.clearTimeout(cameraClearTimerRef.current)
-      cameraClearTimerRef.current = null
-      lastCameraCodeRef.current = ''
-      const stream = video?.srcObject
-      if (stream instanceof MediaStream) stream.getTracks().forEach((track) => track.stop())
-    }
-  }, [addByBarcode, cameraOpen])
 
   function submitBarcode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -313,7 +263,7 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
             <form className="billing-scan-form" onSubmit={submitBarcode}>
               <input ref={barcodeInputRef} autoFocus value={barcode} onChange={(event) => setBarcode(event.target.value)} placeholder="Scan or enter barcode" aria-label="Barcode" />
               <button className="btn primary" type="submit" disabled={!barcode.trim() || barcodeLoading}>{barcodeLoading ? 'Adding…' : 'Add item'}</button>
-              <button className="btn" type="button" onClick={() => { setCameraError(''); setCameraOpen((open) => !open) }}>{cameraOpen ? 'Stop camera' : 'Use camera'}</button>
+              <button className="btn" type="button" onClick={() => { clearCameraError(); setCameraOpen((open) => !open) }}>{cameraOpen ? 'Stop camera' : 'Use camera'}</button>
             </form>
             {barcodeError ? <div className="err" role="alert">{barcodeError}</div> : null}
             {cameraOpen ? <div className="camera-panel">

@@ -52,7 +52,7 @@ export default function AdminInventoryPage({
           <div className="table-wrap"><table><thead><tr><th>Product</th><th>Variant</th><th>Barcode</th><th className="num">Sold</th><th>Stock</th><th>Status</th></tr></thead><tbody>
             {rows.length ? rows.map(({ product, variant }) => <tr key={variant.id}>
               <td><b>{product.name}</b><div className="muted small">{product.brand} · {product.type}</div></td><td>{labelVariant(variant)}</td><td><code>{variant.barcode}</code></td><td className="num">{variant.sold}</td>
-              <td>{canManage ? <div className="stepper"><button aria-label="Decrease stock" onClick={() => onChangeStock(variant, -1, decreaseReason)}>−</button><StockCountInput stock={variant.stock} onCommit={(value) => onSaveStockCount(variant, value)} /><button aria-label="Increase stock" onClick={() => onChangeStock(variant, 1, 'Stock In')}>+</button></div>
+              <td>{canManage ? <div className="stepper"><button aria-label="Decrease stock" onClick={() => onChangeStock(variant, -1, decreaseReason)}>−</button><StockCountInput key={variant.stock} stock={variant.stock} onCommit={(value) => onSaveStockCount(variant, value)} /><button aria-label="Increase stock" onClick={() => onChangeStock(variant, 1, 'Stock In')}>+</button></div>
                 : <div className="stepper"><button aria-label="Record one sale" onClick={() => onChangeStock(variant, -1, 'Sale')}>−</button><span>{variant.stock}</span></div>}</td>
               <td><StatusPill product={product} variant={variant} /></td>
             </tr>) : <tr><td colSpan={6} className="empty">Nothing matches</td></tr>}
