@@ -2,6 +2,7 @@ import { sequelize } from '../config/database';
 import { Category } from './Category';
 import { Brand, Color, Material, Size, SizeSystem, SubCategory } from './Masters';
 import { Product } from './Product';
+import { Role, RolePermission } from './Role';
 import { ProductVariant } from './ProductVariant';
 import { Sale } from './Sale';
 import { SaleItem } from './SaleItem';
@@ -10,6 +11,8 @@ import { StockMovement } from './StockMovement';
 import { User } from './User';
 import { Setting } from './Setting';
 
+Role.initModel(sequelize);
+RolePermission.initModel(sequelize);
 User.initModel(sequelize);
 Category.initModel(sequelize);
 Brand.initModel(sequelize);
@@ -25,6 +28,12 @@ SaleItem.initModel(sequelize);
 SalePayment.initModel(sequelize);
 StockMovement.initModel(sequelize);
 Setting.initModel(sequelize);
+
+// Roles & permissions
+Role.hasMany(RolePermission, { foreignKey: 'roleId', as: 'permissions', onDelete: 'CASCADE' });
+RolePermission.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
+Role.hasMany(User, { foreignKey: 'roleId', as: 'users' });
+User.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
 
 // Masters
 SizeSystem.hasMany(Size, { foreignKey: 'sizeSystemId', as: 'sizes', onDelete: 'CASCADE' });
@@ -69,6 +78,8 @@ export {
   Material,
   Product,
   ProductVariant,
+  Role,
+  RolePermission,
   Sale,
   SaleItem,
   SalePayment,

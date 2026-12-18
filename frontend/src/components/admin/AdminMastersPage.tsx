@@ -5,7 +5,8 @@ import { validInteger } from '../../utils/validation'
 
 interface AdminMastersPageProps {
   masters: Masters
-  canManage: boolean
+  canCreate: boolean
+  canEdit: boolean
   inputs: Record<string, string>
   onInputChange: (key: string, value: string) => void
   onSubmit: FormEventHandler<HTMLFormElement>
@@ -13,6 +14,7 @@ interface AdminMastersPageProps {
   onSaveLabelSettings: (widthMm: number, heightMm: number) => Promise<void>
 }
 
+<<<<<<< HEAD
 export default function AdminMastersPage({ masters, canManage, inputs, onInputChange, onSubmit, onRemove, onSaveLabelSettings }: AdminMastersPageProps) {
   const [labelWidth, setLabelWidth] = useState(masters.barcodeLabel.widthMm)
   const [labelHeight, setLabelHeight] = useState(masters.barcodeLabel.heightMm)
@@ -23,10 +25,13 @@ export default function AdminMastersPage({ masters, canManage, inputs, onInputCh
     setLabelHeight(masters.barcodeLabel.heightMm)
   }, [masters.barcodeLabel.widthMm, masters.barcodeLabel.heightMm])
 
+=======
+export default function AdminMastersPage({ masters, canCreate, canEdit, inputs, onInputChange, onSubmit, onRemove }: AdminMastersPageProps) {
+>>>>>>> c5092a1 (admin users and price margin changes)
   const masterBox = (title: string, key: string, list: string[]) => <div className="card" key={key}><h3>{title}</h3><div className="chips">
     {list.length ? list.map((value, index) => <span className="tag" key={`${value}-${index}`}>{key === 'colors' ? <span className="dot" style={{ background: masters.colorHex?.[value] || colorFor(value) }} /> : null}{value}
-      {canManage ? <button aria-label={`Remove ${value}`} onClick={() => onRemove(key, value)}>×</button> : null}</span>) : <span className="muted small">None yet</span>}
-  </div>{canManage ? <form className={key === 'colors' ? 'm-add m-color-add' : 'm-add'} data-key={key} onSubmit={onSubmit}>
+      {canEdit ? <button aria-label={`Remove ${value}`} onClick={() => onRemove(key, value)}>×</button> : null}</span>) : <span className="muted small">None yet</span>}
+  </div>{canCreate ? <form className={key === 'colors' ? 'm-add m-color-add' : 'm-add'} data-key={key} onSubmit={onSubmit}>
     {key === 'colors' ? <>
       <label className="m-color-name"><span className="muted small">Color name</span><input aria-label="Color name" placeholder="e.g. Teal" value={inputs[key] || ''} onChange={(event) => onInputChange(key, event.target.value)} /></label>
       <label className="m-color-picker"><span className="muted small">Color</span><input aria-label="Choose color" type="color" value={inputs['colors:hex'] || '#2e5aac'} onChange={(event) => onInputChange('colors:hex', event.target.value)} /></label>

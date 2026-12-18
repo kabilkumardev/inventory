@@ -150,7 +150,11 @@ export const openApiSpec = {
           name: str,
           email: str,
           phone: nullableStr,
-          role: { type: 'string', enum: ['admin', 'manager', 'sales'] },
+          roleId: int,
+          role: {
+            type: 'object',
+            properties: { id: int, name: str, isSystem: { type: 'boolean' } },
+          },
           employeeCode: nullableStr,
           incentivePercent: money,
           isActive: { type: 'boolean' },

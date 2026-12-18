@@ -7,6 +7,7 @@ import useInventory from './hooks/useInventory'
 import useStorefront from './hooks/useStorefront'
 import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
+import { can, homePath } from './types/permissions'
 import { labelVariant } from './utils/inventory'
 import { requiredText, validDecimal, validInteger } from './utils/validation'
 import {
@@ -44,6 +45,8 @@ const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'
 const AdminUsersPage = lazy(() => import('./components/admin/AdminUsersPage'))
 const BillingPage = lazy(() => import('./components/admin/BillingPage'))
 const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
+const UsersPage = lazy(() => import('./components/admin/UsersPage'))
+const RolesPage = lazy(() => import('./components/admin/RolesPage'))
 const LoginPage = lazy(() => import('./components/LoginPage'))
 const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
 const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
@@ -144,13 +147,16 @@ function App() {
   const scanSessionRef = useRef(0)
   const modalOpen = modal !== null
 
-  const canManage = user?.role === 'admin' || user?.role === 'manager'
+  const allowedScanModes: Mode[] = [
+    ...(can(user, 'scan', 'edit') ? ['in' as const] : []),
+    ...(can(user, 'scan', 'create') ? ['out' as const] : []),
+    ...(can(user, 'scan', 'view') ? ['lookup' as const] : []),
+  ]
   const setAuthenticatedUser = useCallback((nextUser: ApiUser) => {
     setUser(nextUser)
-    if (nextUser.role === 'sales') {
-      setScanMode('out')
-      setDecreaseReason('Sale')
-    }
+    // Start on a scan mode and "−" reason the role is allowed to use
+    if (!can(nextUser, 'scan', 'edit')) setScanMode(can(nextUser, 'scan', 'create') ? 'out' : 'lookup')
+    if (!can(nextUser, 'inventory', 'edit')) setDecreaseReason('Sale')
   }, [])
 
   useEffect(() => {
@@ -362,6 +368,9 @@ function App() {
       const lowAtError = validInteger(draft.lowAt, 'Low-stock alert', 0, 999999)
       if (lowAtError) return notify(lowAtError, 'bad')
     }
+    if (!draft.name.trim()) return notify('Please enter a product name.', 'bad')
+    if (!(draft.price > 0)) return notify('Selling price must be greater than 0.', 'bad')
+    if ((draft.costPrice ?? 0) < 0) return notify('Cost price cannot be negative.', 'bad')
     if (!draft.variants.length) return notify('Add at least one variant.', 'bad')
 
     const combinations = new Set<string>()
@@ -501,7 +510,7 @@ function App() {
       setSession(true)
       setScannerDetected(false)
       setAuthLoading(false)
-      navigate(response.user.role === 'admin' ? '/admin/dashboard' : '/admin/inventory', { replace: true })
+      navigate(homePath(response.user), { replace: true })
     } catch (error) {
       setLoginError(apiErrorMessage(error))
     } finally {
@@ -565,7 +574,8 @@ function App() {
   const adminProductsContent = <AdminProductsPage
         products={inventory.products}
         types={inventory.masters.types}
-        canManage={canManage}
+        canCreate={can(user, 'products', 'create')}
+        canEdit={can(user, 'products', 'edit')}
         query={productQuery}
         type={productType}
         onQueryChange={setProductQuery}
@@ -578,7 +588,8 @@ function App() {
   const adminInventoryContent = <AdminInventoryPage
         inventory={inventory}
         allVariants={allVariants}
-        canManage={canManage}
+        canRecordSale={can(user, 'inventory', 'create')}
+        canAdjust={can(user, 'inventory', 'edit')}
         inventoryType={inventoryType}
         inventoryQuery={inventoryQuery}
         inventoryFilter={inventoryFilter}
@@ -592,7 +603,7 @@ function App() {
       />
   const barcodeScanContent = <BarcodeScanPage
         allVariants={allVariants}
-        canManage={canManage}
+        allowedModes={allowedScanModes}
         scannerDetected={scannerDetected}
         mode={scanMode}
         qty={scanQty}
@@ -610,7 +621,8 @@ function App() {
       />
   const adminMastersContent = <AdminMastersPage
         masters={inventory.masters}
-        canManage={canManage}
+        canCreate={can(user, 'masters', 'create')}
+        canEdit={can(user, 'masters', 'edit')}
         inputs={masterInputs}
         onInputChange={(key, value) => setMasterInputs((current) => ({ ...current, [key]: value }))}
         onSubmit={submitMaster}
@@ -627,7 +639,7 @@ function App() {
   const adminUsersContent = <AdminUsersPage canManage={user?.role === 'admin'} />
   const billingContent = <BillingPage
     masters={inventory.masters}
-    role={user?.role ?? 'sales'}
+    canApplyDiscount={can(user, 'billing', 'edit')}
     onSaleComplete={syncAfterWrite}
   />
   const salesHistoryContent = <SalesHistoryPage />
@@ -664,11 +676,12 @@ function App() {
           sales: salesHistoryContent,
           masters: adminMastersContent,
           users: adminUsersContent,
+          users: <UsersPage currentUser={user} />,
+          roles: <RolesPage currentUser={user} />,
         }}
         adminLayoutProps={{
-          role: user?.role ?? 'sales',
+          user,
           scanMode,
-          canManage,
           inventoryError,
           inventoryLoading,
           hasInventory: inventory.products.length > 0,

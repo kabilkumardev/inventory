@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { col, Op, where as sqlWhere, WhereOptions } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, can, requirePermission } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { Product, ProductVariant, StockMovement, User } from '../../models';
 import { MOVEMENT_REASONS } from '../../models/StockMovement';
@@ -26,7 +26,6 @@ const router = Router();
 router.use(authenticate);
 
 const fkId = z.coerce.number().int().positive();
-const isManager = (role?: string) => role === 'admin' || role === 'manager';
 
 const listQuery = z.object({
   q: z.string().trim().optional(),
@@ -158,7 +157,8 @@ const adjustSchema = z
 /** POST /inventory/adjust  { variantId | barcode, delta, reason, note } */
 router.post('/adjust', validate({ body: adjustSchema }), async (req, res) => {
   const b = req.body as z.infer<typeof adjustSchema>;
-  if (b.reason !== 'sale' && !isManager(req.user?.role)) throw ApiError.forbidden();
+  // Recording a sale needs Inventory › Create; stock in, damaged, returns and adjustments need Inventory › Edit
+  if (!can(req.user, 'inventory', b.reason === 'sale' ? 'create' : 'edit')) throw ApiError.forbidden();
   const { variant, movement } = await adjustStock({ ...b, userId: req.user!.id });
   res.json({ data: { variant: await withDetails(variant.id), movement } });
 });
@@ -171,7 +171,7 @@ const setStockSchema = z.object({
 /** PUT /inventory/variants/:id/stock  { stockQty }  - typed-in count, logged as an adjustment */
 router.put(
   '/variants/:id/stock',
-  requireRole('admin', 'manager'),
+  requirePermission('inventory', 'edit'),
   validate({ params: z.object({ id: fkId }), body: setStockSchema }),
   async (req, res) => {
     const { id } = res.locals.params as { id: number };
@@ -197,7 +197,14 @@ router.post('/scan', validate({ body: scanSchema }), async (req, res) => {
   const mode: ScanMode = requestedMode === 'sale' ? 'out' : requestedMode;
   const result = await executeBarcodeScan(
     { barcode, mode, qty },
-    { userId: req.user!.id, role: req.user!.role },
+    {
+      userId: req.user!.id,
+      allowedModes: {
+        lookup: can(req.user, 'scan', 'view'),
+        out: can(req.user, 'scan', 'create'),
+        in: can(req.user, 'scan', 'edit'),
+      },
+    },
     {
       findByBarcode: async (code) => {
         const variant = await ProductVariant.findOne({ where: { barcode: code, isActive: true } });
