@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { ModelStatic } from 'sequelize';
 import { z, ZodTypeAny } from 'zod';
-import { authenticate, requirePermission } from '../../middleware/auth';
+import { authenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { Brand, Category, Color, Material, Product, Setting, Size, SizeSystem, SubCategory } from '../../models';
 import { ApiError } from '../../utils/ApiError';
@@ -172,7 +172,7 @@ router.get('/:kind', async (req, res) => {
 });
 
 /** POST /masters/:kind */
-router.post('/:kind', requirePermission('masters', 'create'), async (req, res) => {
+router.post('/:kind', requireRole('admin', 'manager'), async (req, res) => {
   const k = kindOf(String(req.params.kind));
   const body = k.create.parse(req.body);
   await assertUniqueName(k, body);
@@ -183,7 +183,7 @@ router.post('/:kind', requirePermission('masters', 'create'), async (req, res) =
 /** PATCH /masters/:kind/:id */
 router.patch(
   '/:kind/:id',
-  requirePermission('masters', 'edit'),
+  requireRole('admin', 'manager'),
   validate({ params: idParams }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;
@@ -200,7 +200,7 @@ router.patch(
 /** DELETE /masters/:kind/:id */
 router.delete(
   '/:kind/:id',
-  requirePermission('masters', 'edit'),
+  requireRole('admin', 'manager'),
   validate({ params: idParams }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;

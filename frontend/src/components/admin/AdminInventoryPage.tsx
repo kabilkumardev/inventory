@@ -10,10 +10,7 @@ type InventoryRow = { product: Product; variant: Variant }
 interface AdminInventoryPageProps {
   inventory: InventoryData
   allVariants: InventoryRow[]
-  /** Inventory › Create: record a sale with “−” */
-  canRecordSale: boolean
-  /** Inventory › Edit: stock in, damaged, adjustments and typed-in counts */
-  canAdjust: boolean
+  canManage: boolean
   inventoryType: string
   inventoryQuery: string
   inventoryFilter: string
@@ -27,7 +24,7 @@ interface AdminInventoryPageProps {
 }
 
 export default function AdminInventoryPage({
-  inventory, allVariants, canRecordSale, canAdjust, inventoryType, inventoryQuery, inventoryFilter, decreaseReason,
+  inventory, allVariants, canManage, inventoryType, inventoryQuery, inventoryFilter, decreaseReason,
   onTypeChange, onQueryChange, onFilterChange, onDecreaseReasonChange, onChangeStock, onSaveStockCount,
 }: AdminInventoryPageProps) {
   const [page, setPage] = useState(1)
@@ -56,22 +53,15 @@ export default function AdminInventoryPage({
       })}</div>
       <div className="grid-main">
         <div className="card"><div className="toolbar">
-<<<<<<< HEAD
           <input placeholder="Search product, variant or barcode…" value={inventoryQuery} onChange={(event) => { setPage(1); onQueryChange(event.target.value) }} />
           <select value={inventoryFilter} onChange={(event) => { setPage(1); onFilterChange(event.target.value) }}><option value="all">All stock</option><option value="low">Low stock only</option><option value="out">Out of stock</option></select>
           {canManage ? <label className="inline">“−” records as <select value={decreaseReason} onChange={(event) => onDecreaseReasonChange(event.target.value as StockMove['reason'])}><option>Sale</option><option>Damaged</option><option>Adjustment</option></select></label> : null}
-=======
-          <input placeholder="Search product, variant or barcode…" value={inventoryQuery} onChange={(event) => onQueryChange(event.target.value)} />
-          <select value={inventoryFilter} onChange={(event) => onFilterChange(event.target.value)}><option value="all">All stock</option><option value="low">Low stock only</option><option value="out">Out of stock</option></select>
-          {canAdjust ? <label className="inline">“−” records as <select value={decreaseReason} onChange={(event) => onDecreaseReasonChange(event.target.value as StockMove['reason'])}><option>Sale</option><option>Damaged</option><option>Adjustment</option></select></label> : null}
->>>>>>> c5092a1 (admin users and price margin changes)
         </div>
           <div className="table-wrap"><table><thead><tr><th>Product</th><th>Variant</th><th>Barcode</th><th className="num">Sold</th><th>Stock</th><th>Status</th></tr></thead><tbody>
             {pagedRows.length ? pagedRows.map(({ product, variant }) => <tr key={variant.id}>
               <td><b>{product.name}</b><div className="muted small">{product.brand} · {product.type}</div></td><td>{labelVariant(variant)}</td><td><code>{variant.barcode}</code></td><td className="num">{variant.sold}</td>
-              <td>{canAdjust ? <div className="stepper"><button aria-label="Decrease stock" onClick={() => onChangeStock(variant, -1, decreaseReason)}>−</button><StockCountInput key={variant.stock} stock={variant.stock} onCommit={(value) => onSaveStockCount(variant, value)} /><button aria-label="Increase stock" onClick={() => onChangeStock(variant, 1, 'Stock In')}>+</button></div>
-                : canRecordSale ? <div className="stepper"><button aria-label="Record one sale" onClick={() => onChangeStock(variant, -1, 'Sale')}>−</button><span>{variant.stock}</span></div>
-                : <span>{variant.stock}</span>}</td>
+              <td>{canManage ? <div className="stepper"><button aria-label="Decrease stock" onClick={() => onChangeStock(variant, -1, decreaseReason)}>−</button><StockCountInput key={variant.stock} stock={variant.stock} onCommit={(value) => onSaveStockCount(variant, value)} /><button aria-label="Increase stock" onClick={() => onChangeStock(variant, 1, 'Stock In')}>+</button></div>
+                : <div className="stepper"><button aria-label="Record one sale" onClick={() => onChangeStock(variant, -1, 'Sale')}>−</button><span>{variant.stock}</span></div>}</td>
               <td><StatusPill product={product} variant={variant} /></td>
             </tr>) : <tr><td colSpan={6} className="empty">Nothing matches</td></tr>}
           </tbody></table></div>

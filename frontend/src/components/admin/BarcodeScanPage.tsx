@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import NumberInput from '../NumberInput'
 import type { Mode, Product, ScanLog, ScanResult, Variant } from '../../types/inventory'
 import { money } from '../../utils/inventory'
 import ProductIllustration from '../ProductIllustration'
@@ -10,8 +9,7 @@ type LastScan = ScanResult | { barcode: string; error: string } | null
 
 interface BarcodeScanPageProps {
   allVariants: InventoryRow[]
-  /** Scan modes the user's role allows */
-  allowedModes: Mode[]
+  canManage: boolean
   scannerDetected: boolean
   mode: Mode
   qty: number
@@ -29,7 +27,7 @@ interface BarcodeScanPageProps {
 }
 
 export default function BarcodeScanPage({
-  allVariants, allowedModes, scannerDetected, mode, qty, code, lastScan, log, loading, flash, inputRef,
+  allVariants, canManage, scannerDetected, mode, qty, code, lastScan, log, loading, flash, inputRef,
   onModeChange, onQtyChange, onCodeChange, onScan, onClearLog,
 }: BarcodeScanPageProps) {
   const modes: Array<[Mode, string, string]> = [
@@ -37,7 +35,7 @@ export default function BarcodeScanPage({
     ['out', 'Sale / Stock Out', '− removes & counts as sold'],
     ['lookup', 'Lookup', 'only shows details'],
   ]
-  const visibleModes = modes.filter(([scanMode]) => allowedModes.includes(scanMode))
+  const visibleModes = canManage ? modes : modes.filter(([scanMode]) => scanMode !== 'in')
   const samples = allVariants.filter((_, index) => index % 4 === 0).slice(0, 8)
 
   return (
@@ -54,7 +52,7 @@ export default function BarcodeScanPage({
         <div className="seg">{visibleModes.map(([scanMode, title, description]) => <button key={scanMode} className={`seg-btn m-${scanMode} ${mode === scanMode ? 'active' : ''}`} onClick={() => onModeChange(scanMode)}><b>{title}</b><span>{description}</span></button>)}</div>
         <form className="scan-row" onSubmit={(event) => { event.preventDefault(); onScan(code) }}>
           <input ref={inputRef} className="scan-input" value={code} onChange={(event) => onCodeChange(event.target.value)} placeholder="Scan barcode or type code + Enter" autoComplete="off" autoFocus />
-          <label className="inline">Qty <NumberInput min={1} value={qty} onChange={onQtyChange} style={{ width: 72 }} /></label>
+          <label className="inline">Qty <input type="number" min="1" value={qty} onChange={(event) => onQtyChange(Math.max(1, Number.parseInt(event.target.value, 10) || 1))} style={{ width: 72 }} /></label>
           <button className="btn primary" disabled={loading}>{loading ? 'Scanning…' : 'Apply'}</button>
         </form>
         <div className="muted small">Scan with the focused input, or use a fast scanner anywhere in the admin area when no input is focused.</div>

@@ -1,6 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
 import type { ApiUser } from '../services/inventoryApi'
-<<<<<<< HEAD
 
 const navigation: Array<{ path: string; label: string; roles: ApiUser['role'][] }> = [
   { path: 'dashboard', label: 'Dashboard', roles: ['admin'] },
@@ -12,18 +11,15 @@ const navigation: Array<{ path: string; label: string; roles: ApiUser['role'][] 
   { path: 'masters', label: 'Masters / Settings', roles: ['admin', 'manager'] },
   { path: 'users', label: 'Users', roles: ['admin'] },
 ]
-=======
-import { ADMIN_PAGES, can } from '../types/permissions'
->>>>>>> c5092a1 (admin users and price margin changes)
 
 interface AdminSidebarProps {
-  user: ApiUser | null
+  role: ApiUser['role']
   scanMode: 'in' | 'out' | 'lookup'
   scannerHint?: string
   onLogout: () => void
 }
 
-export default function AdminSidebar({ user, scanMode, scannerHint, onLogout }: AdminSidebarProps) {
+export default function AdminSidebar({ role, scanMode, scannerHint, onLogout }: AdminSidebarProps) {
   const modeLabel: Record<AdminSidebarProps['scanMode'], string> = {
     in: 'Stock In (+)',
     out: 'Sale (−)',
@@ -31,8 +27,8 @@ export default function AdminSidebar({ user, scanMode, scannerHint, onLogout }: 
   }
   return (
     <aside className="side">
-      <div className="brand"><div className="logo-mark">JK</div><div><b>Jaya Krishna</b><div className="muted small">{user ? `${user.name} · ${user.role.name}` : 'Admin'}</div></div></div>
-      <nav>{ADMIN_PAGES.filter((item) => can(user, item.path)).map(({ path, label }) => (
+      <div className="brand"><div className="logo-mark">JK</div><div><b>Jaya Krishna</b><div className="muted small">Admin</div></div></div>
+      <nav>{navigation.filter((item) => item.roles.includes(role)).map(({ path, label }) => (
         <NavLink key={path} to={`/admin/${path}`} className={({ isActive }) => isActive ? 'active' : ''}>{label}</NavLink>
       ))}</nav>
       <div className="side-foot">

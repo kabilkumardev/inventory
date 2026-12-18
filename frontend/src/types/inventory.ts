@@ -11,7 +11,6 @@ export interface Variant {
   sold: number
   sku?: string
   barcode: string
-  costPrice?: number
   mrp?: number
   sellingPrice?: number
   lowStockThreshold?: number
@@ -29,12 +28,8 @@ export interface Product {
   sizeSystemId?: number | null
   sub: string
   sizeSystem: string
-  /** Selling price to the customer */
   price: number
   basePrice?: number
-  /** Buying price from the wholesale dealer */
-  costPrice?: number
-  baseCostPrice?: number
   desc: string
   gstPercent?: number
   showInStore?: boolean

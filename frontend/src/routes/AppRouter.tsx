@@ -5,13 +5,8 @@ import type { ApiUser } from '../services/inventoryApi'
 import PrivateRoute from './PrivateRoute'
 import PublicRoute from './PublicRoute'
 import RoleRoute from './RoleRoute'
-import { ADMIN_PAGES, homePath, type ModuleKey } from '../types/permissions'
 
-<<<<<<< HEAD
 type AdminPage = 'dashboard' | 'products' | 'inventory' | 'scan' | 'billing' | 'sales' | 'masters' | 'users'
-=======
-type AdminPage = ModuleKey
->>>>>>> c5092a1 (admin users and price margin changes)
 
 interface AppRouterProps {
   session: boolean
@@ -31,7 +26,7 @@ export default function AppRouter({
 }: AppRouterProps) {
   const location = useLocation()
   const page = location.pathname.split('/').filter(Boolean)[1] || 'dashboard'
-  const adminHome = homePath(user)
+  const adminHome = user?.role === 'admin' ? '/admin/dashboard' : '/admin/inventory'
 
   return (
     <div id="app">
@@ -52,7 +47,6 @@ export default function AppRouter({
           </PrivateRoute>
         }>
           <Route index element={<Navigate to={adminHome} replace />} />
-<<<<<<< HEAD
           <Route path="dashboard" element={<RoleRoute user={user} allow={['admin']} redirectTo={adminHome}>{adminPages.dashboard}</RoleRoute>} />
           <Route path="products" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.products}</RoleRoute>} />
           <Route path="inventory" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.inventory}</RoleRoute>} />
@@ -61,12 +55,6 @@ export default function AppRouter({
           <Route path="sales" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.sales}</RoleRoute>} />
           <Route path="masters" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.masters}</RoleRoute>} />
           <Route path="users" element={<RoleRoute user={user} allow={['admin']} redirectTo={adminHome}>{adminPages.users}</RoleRoute>} />
-=======
-          {ADMIN_PAGES.map(({ path }) => (
-            <Route key={path} path={path} element={<RoleRoute user={user} module={path} redirectTo={adminHome}>{adminPages[path]}</RoleRoute>} />
-          ))}
-          <Route path="no-access" element={<div className="empty">Your role does not have access to any page yet. Ask an administrator to give your role some privileges.</div>} />
->>>>>>> c5092a1 (admin users and price margin changes)
           <Route path="*" element={<Navigate to={adminHome} replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />

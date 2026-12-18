@@ -6,6 +6,7 @@ import {
   createSale,
   lookupPosBarcode,
   searchPosProducts,
+  type ApiUser,
   type SaleDto,
   type SalePaymentMethod,
 } from '../../services/inventoryApi'
@@ -15,8 +16,7 @@ import SaleReceipt from './SaleReceipt'
 
 interface BillingPageProps {
   masters: Masters
-  /** Billing › Edit */
-  canApplyDiscount: boolean
+  role: ApiUser['role']
   onSaleComplete: () => Promise<boolean>
 }
 
@@ -33,7 +33,7 @@ function variantText(variant: Variant) {
   return [variant.size, variant.color, variant.material].filter(Boolean).join(' / ') || variant.sku || variant.barcode
 }
 
-export default function BillingPage({ masters, canApplyDiscount, onSaleComplete }: BillingPageProps) {
+export default function BillingPage({ masters, role, onSaleComplete }: BillingPageProps) {
   const [query, setQuery] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [brandId, setBrandId] = useState('')
@@ -64,6 +64,7 @@ export default function BillingPage({ masters, canApplyDiscount, onSaleComplete 
   }, 0)
   const changeCents = Math.max(0, receivedCents - totals.grandTotalCents)
   const hasUnconfirmedDigital = payments.some((payment) => payment.method !== 'cash' && !payment.confirmed)
+  const canApplyDiscount = role === 'admin'
 
   const markDraftChanged = useCallback(() => {
     setRequestId(newRequestId())

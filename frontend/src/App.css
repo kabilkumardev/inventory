@@ -318,15 +318,3 @@ tbody tr:last-child td{border-bottom:0}
   #print-area .label-box{border:1px solid #999;border-radius:0;padding:6px;font-size:10px}
   #print-area .barcode-image{height:42px}
 }
-
-/* Users and Roles & Permissions */
-.page-actions{display:flex;justify-content:flex-end;margin-bottom:12px}
-label.check{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--text)}
-input[type=checkbox]{width:18px;height:18px;padding:0;margin:0;accent-color:var(--accent);cursor:pointer;flex:none}
-input[type=checkbox]:disabled{cursor:not-allowed;opacity:.45}
-.perm-table th.perm-col,.perm-table td.perm-col{text-align:center;width:90px}
-.perm-table td.perm-col label{display:inline-flex;align-items:center;justify-content:center}
-.perm-table th.perm-col button{display:block;margin:4px auto 0;padding:0;border:0;background:none;color:var(--accent);font-size:11px;text-transform:none;letter-spacing:0}
-.perm-hint{font-size:12px;color:var(--muted);font-weight:400}
-.perm-summary{display:flex;flex-wrap:wrap;gap:4px}
-.form-error{margin-top:12px}

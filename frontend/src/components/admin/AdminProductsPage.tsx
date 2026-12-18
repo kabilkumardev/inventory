@@ -7,8 +7,7 @@ import { useMemo, useState } from 'react'
 interface AdminProductsPageProps {
   products: Product[]
   types: string[]
-  canCreate: boolean
-  canEdit: boolean
+  canManage: boolean
   query: string
   type: string
   onQueryChange: (value: string) => void
@@ -20,7 +19,7 @@ interface AdminProductsPageProps {
 }
 
 export default function AdminProductsPage({
-  products, types, canCreate, canEdit, query, type, onQueryChange, onTypeChange, onAdd, onEdit, onLabels, onDelete,
+  products, types, canManage, query, type, onQueryChange, onTypeChange, onAdd, onEdit, onLabels, onDelete,
 }: AdminProductsPageProps) {
   const [page, setPage] = useState(1)
   const limit = 20
@@ -34,15 +33,9 @@ export default function AdminProductsPage({
 
   return (
     <div className="card"><div className="toolbar">
-<<<<<<< HEAD
       <input placeholder="Search name, brand, sub category or barcode…" value={query} onChange={(event) => { setPage(1); onQueryChange(event.target.value) }} />
       <select value={type} onChange={(event) => { setPage(1); onTypeChange(event.target.value) }}>{['All', ...types].map((item) => <option key={item}>{item}</option>)}</select>
       {canManage ? <button className="btn primary" onClick={onAdd}>+ Add product</button> : null}
-=======
-      <input placeholder="Search name, brand, sub category or barcode…" value={query} onChange={(event) => onQueryChange(event.target.value)} />
-      <select value={type} onChange={(event) => onTypeChange(event.target.value)}>{['All', ...types].map((item) => <option key={item}>{item}</option>)}</select>
-      {canCreate ? <button className="btn primary" onClick={onAdd}>+ Add product</button> : null}
->>>>>>> c5092a1 (admin users and price margin changes)
     </div>
       <div className="table-wrap"><table><thead><tr><th>Product</th><th>Type</th><th>Brand</th><th>Sizes</th><th>Variants</th><th className="num">Price</th><th className="num">Stock</th><th /></tr></thead><tbody>
         {pagedProducts.length ? pagedProducts.map((product) => <tr key={product.id}>
@@ -50,7 +43,7 @@ export default function AdminProductsPage({
           <td>{product.type}</td><td>{product.brand}</td><td>{product.sizeSystem}<div className="muted small">{[...new Set(product.variants.map((variant) => variant.size))].join(', ')}</div></td>
           <td><span className="dots">{[...new Set(product.variants.map((variant) => variant.color))].map((color) => <span className="dot" key={color} title={color} style={{ background: colorFor(color) }} />)}</span><div className="muted small">{[...new Set(product.variants.map((variant) => variant.material))].join(', ')}</div></td>
           <td className="num">{money(product.price)}</td><td className="num">{totalStock(product)}<div className="muted small">{product.variants.length} barcodes</div></td>
-          <td className="actions">{canEdit ? <button className="btn sm" onClick={() => onEdit(product)}>Edit</button> : null}<button className="btn sm" onClick={() => onLabels(product)}>Barcodes</button>{canEdit ? <button className="btn sm danger" onClick={() => onDelete(product)}>Delete</button> : null}</td>
+          <td className="actions">{canManage ? <button className="btn sm" onClick={() => onEdit(product)}>Edit</button> : null}<button className="btn sm" onClick={() => onLabels(product)}>Barcodes</button>{canManage ? <button className="btn sm danger" onClick={() => onDelete(product)}>Delete</button> : null}</td>
         </tr>) : <tr><td colSpan={8} className="empty">No products found</td></tr>}
       </tbody></table></div>
       {visibleProducts.length ? <div className="sales-history-pages">

@@ -6,9 +6,7 @@ import dashboardRoutes from '../modules/dashboard/dashboard.routes';
 import inventoryRoutes from '../modules/inventory/inventory.routes';
 import masterRoutes from '../modules/masters/masters.routes';
 import productRoutes from '../modules/products/products.routes';
-import roleRoutes from '../modules/roles/roles.routes';
 import storeRoutes from '../modules/store/store.routes';
-import userRoutes from '../modules/users/users.routes';
 
 const router = Router();
 
@@ -23,8 +21,6 @@ router.use('/masters', masterRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/billing', billingRoutes);
 router.use('/dashboard', dashboardRoutes);
-router.use('/users', userRoutes);
-router.use('/roles', roleRoutes);
 router.use('/store', storeRoutes); // public customer-facing API
 
 // Next modules (per SRS):
