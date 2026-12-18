@@ -70,6 +70,7 @@ export interface MastersDto {
   sizeSystems: SizeSystemDto[]
   colors: Array<RefDto & { hexCode: string | null }>
   materials: RefDto[]
+  barcodeLabel: { widthMm: number; heightMm: number }
 }
 
 interface VariantDto {
@@ -242,6 +243,7 @@ const emptyMasters = (): Masters => ({
   colors: [],
   colorHex: {},
   materials: [],
+  barcodeLabel: { widthMm: 100, heightMm: 150 },
   ids: {
     categories: {},
     brands: {},
@@ -288,6 +290,7 @@ export function mapMasters(dto: MastersDto): Masters {
     colors: dto.colors.filter((item) => item.isActive !== false).map((item) => item.name),
     colorHex: Object.fromEntries(dto.colors.map((item) => [item.name, item.hexCode])),
     materials: dto.materials.filter((item) => item.isActive !== false).map((item) => item.name),
+    barcodeLabel: dto.barcodeLabel || { widthMm: 100, heightMm: 150 },
     ids,
   }
 }
@@ -654,6 +657,14 @@ export async function createMaster(kind: string, name: string, masters: Masters,
 
 export async function deleteMaster(kind: string, id: number): Promise<void> {
   await apiRequest<void>(`/masters/${kind}/${id}`, { method: 'DELETE' })
+}
+
+export async function saveBarcodeLabelSettings(widthMm: number, heightMm: number): Promise<{ widthMm: number; heightMm: number }> {
+  const response = await apiRequest<Envelope<{ widthMm: number; heightMm: number }>>('/masters/barcode-label/settings', {
+    method: 'PATCH',
+    body: { widthMm, heightMm },
+  })
+  return response.data
 }
 
 export async function getProductLabels(id: number): Promise<BarcodeLabelDto[]> {

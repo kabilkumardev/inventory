@@ -6,7 +6,7 @@ import PrivateRoute from './PrivateRoute'
 import PublicRoute from './PublicRoute'
 import RoleRoute from './RoleRoute'
 
-type AdminPage = 'dashboard' | 'products' | 'inventory' | 'scan' | 'billing' | 'sales' | 'masters'
+type AdminPage = 'dashboard' | 'products' | 'inventory' | 'scan' | 'billing' | 'sales' | 'masters' | 'users'
 
 interface AppRouterProps {
   session: boolean
@@ -54,6 +54,7 @@ export default function AppRouter({
           <Route path="billing" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.billing}</RoleRoute>} />
           <Route path="sales" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.sales}</RoleRoute>} />
           <Route path="masters" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.masters}</RoleRoute>} />
+          <Route path="users" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.users}</RoleRoute>} />
           <Route path="*" element={<Navigate to={adminHome} replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />

@@ -217,9 +217,14 @@ tbody tr:last-child td{border-bottom:0}
 @keyframes pop{from{transform:translateY(8px);opacity:0}}
 .labels{display:flex;flex-direction:column;align-items:center;gap:10px}
 .label-box{border:1px dashed #999;border-radius:8px;padding:10px;text-align:center;font-size:12px;background:#fff;color:#000;break-inside:avoid}
-.label-box .lp{font-weight:800;font-size:14px}
+.label-box b{display:block;font-size:16px}
+.label-box>div:not(.lp){font-size:15px}
+.label-box .lp{font-weight:800;font-size:20px}
 .barcode-image{display:block;width:100%;height:50px;margin:8px auto 4px;fill:#000;shape-rendering:crispEdges}
 .barcode-unavailable{margin:8px 0;color:#a00;font-size:11px}
+.label-size-summary{margin-top:14px;text-align:right}
+.barcode-label-master{margin-bottom:16px}
+.barcode-label-fields{display:grid;grid-template-columns:repeat(2,minmax(120px,180px));gap:10px;margin:10px 0}
 .store-head{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--border);z-index:5}
 .store-head .in{max-width:1200px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .store-nav{display:flex;gap:18px;overflow-x:auto}

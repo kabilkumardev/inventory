@@ -8,6 +8,7 @@ import { SaleItem } from './SaleItem';
 import { SalePayment } from './SalePayment';
 import { StockMovement } from './StockMovement';
 import { User } from './User';
+import { Setting } from './Setting';
 
 User.initModel(sequelize);
 Category.initModel(sequelize);
@@ -23,6 +24,7 @@ Sale.initModel(sequelize);
 SaleItem.initModel(sequelize);
 SalePayment.initModel(sequelize);
 StockMovement.initModel(sequelize);
+Setting.initModel(sequelize);
 
 // Masters
 SizeSystem.hasMany(Size, { foreignKey: 'sizeSystemId', as: 'sizes', onDelete: 'CASCADE' });
@@ -75,4 +77,5 @@ export {
   StockMovement,
   SubCategory,
   User,
+  Setting,
 };

@@ -64,6 +64,7 @@ export interface Masters {
   colorHex?: Record<string, string | null>
   materials: string[]
   ids?: MasterIds
+  barcodeLabel: { widthMm: number; heightMm: number }
 }
 
 export interface StockMove {

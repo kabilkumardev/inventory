@@ -11,6 +11,7 @@ const pageTitles: Record<string, string> = {
   billing: 'Billing / POS',
   sales: 'Sales History',
   masters: 'Masters / Settings',
+  users: 'Users',
 }
 
 export interface AdminLayoutProps {

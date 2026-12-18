@@ -9,6 +9,7 @@ const navigation: Array<{ path: string; label: string; roles: ApiUser['role'][] 
   { path: 'billing', label: 'Billing / POS', roles: ['admin', 'manager', 'sales'] },
   { path: 'sales', label: 'Sales History', roles: ['admin', 'manager', 'sales'] },
   { path: 'masters', label: 'Masters / Settings', roles: ['admin', 'manager'] },
+  { path: 'users', label: 'Users', roles: ['admin', 'manager'] },
 ]
 
 interface AdminSidebarProps {

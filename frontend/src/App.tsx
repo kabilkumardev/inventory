@@ -23,6 +23,7 @@ import {
   deleteProduct as deleteProductApi,
   getDashboard,
   getProductLabels,
+  saveBarcodeLabelSettings,
   saveProduct as saveProductApi,
   scanInventory,
   setInventoryStock,
@@ -39,6 +40,7 @@ const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPag
 const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
 const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
 const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
+const AdminUsersPage = lazy(() => import('./components/admin/AdminUsersPage'))
 const BillingPage = lazy(() => import('./components/admin/BillingPage'))
 const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
 const LoginPage = lazy(() => import('./components/LoginPage'))
@@ -593,6 +595,14 @@ function App() {
         onInputChange={(key, value) => setMasterInputs((current) => ({ ...current, [key]: value }))}
         onSubmit={submitMaster}
         onRemove={(key, value) => { void removeMaster(key, value) }}
+        onSaveLabelSettings={async (widthMm, heightMm) => {
+          try {
+            await saveBarcodeLabelSettings(widthMm, heightMm)
+            if (await syncAfterWrite()) notify('Barcode label size updated', 'ok')
+          } catch (error) {
+            notify(apiErrorMessage(error), 'bad')
+          }
+        }}
       />
   const billingContent = <BillingPage
     masters={inventory.masters}
@@ -653,7 +663,14 @@ function App() {
       ) : null}
       {modal?.type === 'labels' ? (
         <Suspense fallback={<div className="modal-bg" role="status" aria-live="polite"><div className="modal"><div className="empty">Loading barcode labels…</div></div></div>}>
-          <BarcodeLabelsModal product={modal.product} labels={labels} loading={labelsLoading} error={labelsError} onClose={closeModal} />
+          <BarcodeLabelsModal
+            product={modal.product}
+            labels={labels}
+            loading={labelsLoading}
+            error={labelsError}
+            labelSettings={inventory.masters.barcodeLabel}
+            onClose={closeModal}
+          />
         </Suspense>
       ) : null}
     </>
