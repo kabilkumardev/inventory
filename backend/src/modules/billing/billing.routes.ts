@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { Op, UniqueConstraintError } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, can, requireAnyPermission, requirePermission } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { Product, ProductVariant, Sale, SaleItem, SalePayment, sequelize } from '../../models';
 import { PAYMENT_METHODS } from '../../models/Sale';
@@ -71,10 +71,10 @@ async function loadSale(id: number, transaction?: import('sequelize').Transactio
   return sale;
 }
 
-router.post('/', requireRole('admin', 'manager', 'sales'), validate({ body: createSaleSchema }), async (req, res) => {
+router.post('/', requirePermission('billing', 'create'), validate({ body: createSaleSchema }), async (req, res) => {
   const body = req.body as z.infer<typeof createSaleSchema>;
   const items = normalizeSaleItems(body.items);
-  if (req.user!.role !== 'admin' && items.some((item) => item.discountPercent > 0)) {
+  if (!can(req.user, 'billing', 'edit') && items.some((item) => item.discountPercent > 0)) {
     throw ApiError.forbidden('Only an admin can apply line discounts');
   }
   const payments = [...body.payments].sort((left, right) => left.method.localeCompare(right.method));
@@ -213,7 +213,7 @@ router.post('/', requireRole('admin', 'manager', 'sales'), validate({ body: crea
   }
 });
 
-router.get('/', requireRole('admin', 'manager', 'sales'), validate({ query: historyQuery }), async (_req, res) => {
+router.get('/', requireAnyPermission(['sales', 'view'], ['billing', 'create']), validate({ query: historyQuery }), async (_req, res) => {
   const { q, from, to, page, limit } = res.locals.query as z.infer<typeof historyQuery>;
   const createdAt: Record<symbol, Date> = {};
   if (from) createdAt[Op.gte] = istDayBoundary(from);
@@ -238,7 +238,7 @@ router.get('/', requireRole('admin', 'manager', 'sales'), validate({ query: hist
   res.json({ data: rows, meta: { page, limit, total: count } });
 });
 
-router.get('/:id', requireRole('admin', 'manager', 'sales'), validate({ params: z.object({ id: z.coerce.number().int().positive() }) }), async (_req, res) => {
+router.get('/:id', requireAnyPermission(['sales', 'view'], ['billing', 'create']), validate({ params: z.object({ id: z.coerce.number().int().positive() }) }), async (_req, res) => {
   const { id } = res.locals.params as { id: number };
   res.json({ data: await loadSale(id) });
 });

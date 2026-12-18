@@ -1,10 +1,10 @@
-import type { UserRole } from '../models/User';
+import type { AuthUser } from '../middleware/auth';
 
 declare global {
   namespace Express {
     interface Request {
       /** Set by the `authenticate` middleware. */
-      user?: { id: number; role: UserRole };
+      user?: AuthUser;
     }
   }
 }

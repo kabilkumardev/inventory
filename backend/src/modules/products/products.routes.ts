@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Op, Transaction, WhereOptions } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, requirePermission } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { Product, ProductVariant, Size, StockMovement, SubCategory, sequelize } from '../../models';
 import { ApiError } from '../../utils/ApiError';
@@ -250,7 +250,7 @@ router.get('/:id/labels', validate({ params: idParams }), async (_req, res) => {
 });
 
 /** POST /products  - create a product with its variants in one transaction */
-router.post('/', requireRole('admin', 'manager'), validate({ body: productSchema }), async (req, res) => {
+router.post('/', requirePermission('products', 'create'), validate({ body: productSchema }), async (req, res) => {
   const d = req.body as ProductInput;
   if (d.variants.some((v) => v.id))
     throw ApiError.badRequest('New products cannot reference existing variant ids');
@@ -272,7 +272,7 @@ router.post('/', requireRole('admin', 'manager'), validate({ body: productSchema
  */
 router.put(
   '/:id',
-  requireRole('admin', 'manager'),
+  requirePermission('products', 'edit'),
   validate({ params: idParams, body: productSchema }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;
@@ -342,7 +342,7 @@ router.put(
 /** PATCH /products/:id  - update product fields only (name, type, brand, showInStore ...) */
 router.patch(
   '/:id',
-  requireRole('admin', 'manager'),
+  requirePermission('products', 'edit'),
   validate({ params: idParams, body: productFields.partial() }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;
@@ -359,7 +359,7 @@ router.patch(
 );
 
 /** DELETE /products/:id  - soft delete: hides the product and its barcodes, keeps sales history */
-router.delete('/:id', requireRole('admin', 'manager'), validate({ params: idParams }), async (_req, res) => {
+router.delete('/:id', requirePermission('products', 'edit'), validate({ params: idParams }), async (_req, res) => {
   const { id } = res.locals.params as z.infer<typeof idParams>;
   await sequelize.transaction(async (t) => {
     const product = await Product.findOne({ where: { id, isActive: true }, transaction: t });

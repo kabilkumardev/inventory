@@ -1,5 +1,6 @@
 import type { InventoryData, Masters, Mode, Product, ScanResult, StockMove, Variant } from '../types/inventory'
 import { apiRequest } from './api'
+import type { ModuleInfo, PermissionMap, RoleRef, SessionUser } from '../types/permissions'
 
 interface Envelope<T> {
   data: T
@@ -81,6 +82,7 @@ interface VariantDto {
   sizeId: number | null
   colorId: number | null
   materialId: number | null
+  costPrice?: string | number
   mrp: string | number
   sellingPrice: string | number
   stockQty: number
@@ -161,12 +163,8 @@ interface TopSellingDto {
 
 type MasterEnvelope = Envelope<MastersDto>
 
-export interface ApiUser {
-  id: number
-  name: string
-  email: string
-  role: 'admin' | 'manager' | 'sales'
-}
+/** The signed-in user, with their role and privileges */
+export type ApiUser = SessionUser
 
 export interface DashboardDto {
   tiles: {
@@ -309,6 +307,7 @@ function mapVariant(dto: VariantDto): Variant {
     sold: dto.soldQty,
     sku: dto.sku,
     barcode: dto.barcode,
+    costPrice: Number(dto.costPrice ?? 0),
     mrp: Number(dto.mrp),
     sellingPrice: Number(dto.sellingPrice),
     lowStockThreshold: dto.lowStockThreshold,
@@ -385,8 +384,92 @@ export async function listSales(input: {
   return apiRequest(`/billing?${query}`, { signal: input.signal })
 }
 
+<<<<<<< HEAD
 export async function getSale(id: number, signal?: AbortSignal): Promise<SaleDto> {
   const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`, { signal })
+=======
+export interface StaffUserDto {
+  id: number
+  name: string
+  email: string
+  phone: string | null
+  roleId: number
+  role: RoleRef | null
+  employeeCode: string | null
+  incentivePercent: string | number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface StaffUserInput {
+  name: string
+  email: string
+  phone: string
+  employeeCode: string
+  incentivePercent: number
+  roleId: number
+  isActive: boolean
+  /** Required when creating; blank keeps the current password when editing */
+  password: string
+}
+
+/** Staff accounts that can sign in to the admin panel. */
+export async function listUsers(input: {
+  q?: string
+  roleId?: number | ''
+  status?: 'active' | 'inactive' | ''
+  page?: number
+  limit?: number
+}): Promise<Page<StaffUserDto>> {
+  const query = new URLSearchParams({ page: String(input.page || 1), limit: String(input.limit || 20) })
+  if (input.q) query.set('q', input.q)
+  if (input.roleId) query.set('roleId', String(input.roleId))
+  if (input.status) query.set('status', input.status)
+  return apiRequest(`/users?${query}`)
+}
+
+export async function saveUser(id: number | null, input: StaffUserInput): Promise<StaffUserDto> {
+  const response = await apiRequest<Envelope<StaffUserDto>>(id ? `/users/${id}` : '/users', {
+    method: id ? 'PUT' : 'POST',
+    body: input,
+  })
+  return response.data
+}
+
+export interface RoleDto extends RoleRef {
+  description: string | null
+  permissions: PermissionMap
+  userCount: number
+}
+
+export interface RoleInput {
+  name: string
+  description: string
+  permissions: PermissionMap
+}
+
+/** All roles, plus the modules and privileges the role editor offers. */
+export async function listRoles(): Promise<{ roles: RoleDto[]; modules: ModuleInfo[] }> {
+  const response = await apiRequest<Envelope<RoleDto[]> & { meta: { modules: ModuleInfo[] } }>('/roles')
+  return { roles: response.data, modules: response.meta.modules }
+}
+
+export async function saveRole(id: number | null, input: RoleInput): Promise<RoleDto> {
+  const response = await apiRequest<Envelope<RoleDto>>(id ? `/roles/${id}` : '/roles', {
+    method: id ? 'PUT' : 'POST',
+    body: input,
+  })
+  return response.data
+}
+
+export async function deleteRole(id: number): Promise<void> {
+  await apiRequest<void>(`/roles/${id}`, { method: 'DELETE' })
+}
+
+export async function getSale(id: number): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`)
+>>>>>>> c5092a1 (admin users and price margin changes)
   return response.data
 }
 
@@ -394,10 +477,14 @@ export function mapProduct(dto: ProductDto): Product {
   const variants = dto.variants.map(mapVariant)
   const price = Number(dto.price ?? variants[0]?.sellingPrice ?? 0)
   const lowAt = variants.length ? Math.min(...variants.map((variant) => variant.lowStockThreshold || 0)) : 5
+  // Highest variant cost, so the profit shown is never overstated
+  const costPrice = variants.length ? Math.max(...variants.map((variant) => variant.costPrice || 0)) : 0
   return {
     ...mapProductBase(dto),
     price,
     basePrice: price,
+    costPrice,
+    baseCostPrice: costPrice,
     lowAt,
     baseLowAt: lowAt,
     variants,
@@ -558,6 +645,7 @@ export async function saveProduct(product: Product, masters: Masters): Promise<P
   const sizeSystemId = ids?.sizeSystems[product.sizeSystem] || product.sizeSystemId || null
   if (!categoryId) throw new Error(`Unknown product type “${product.type}”; refresh Masters and try again.`)
   const priceChanged = product.basePrice !== undefined && product.basePrice !== product.price
+  const costChanged = product.baseCostPrice !== product.costPrice
   const lowStockThresholdChanged = product.baseLowAt !== undefined && product.baseLowAt !== product.lowAt
 
   const payload = {
@@ -577,6 +665,7 @@ export async function saveProduct(product: Product, masters: Masters): Promise<P
       colorId: (variant.color ? ids?.colors[variant.color] : null) ?? variant.colorId ?? null,
       materialId: (variant.material ? ids?.materials[variant.material] : null) ?? variant.materialId ?? null,
       barcode: variant.barcode.trim(),
+      costPrice: costChanged ? product.costPrice ?? 0 : variant.costPrice ?? product.costPrice ?? 0,
       mrp: priceChanged ? Math.max(variant.mrp ?? product.price, product.price) : variant.mrp ?? product.price,
       sellingPrice: priceChanged ? product.price : variant.sellingPrice ?? product.price,
       stockQty: variant.stock,
