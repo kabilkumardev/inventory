@@ -1,5 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import type { ApiUser } from '../../services/inventoryApi'
+import { requiredText, validDecimal, validEmail, validPhone } from '../../utils/validation'
+import Modal from '../shared/Modal'
+import { FormField, SelectField } from '../shared/FormField'
 
 interface UserRow extends ApiUser {
   phone: string
@@ -21,6 +24,7 @@ export default function AdminUsersPage({ canManage }: { canManage: boolean }) {
   const [role, setRole] = useState<'all' | ApiUser['role']>('all')
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const [formError, setFormError] = useState('')
 
   const filteredUsers = useMemo(() => users.filter((user) => {
     const matchesQuery = `${user.name} ${user.email} ${user.phone} ${user.employeeCode}`
@@ -37,20 +41,41 @@ export default function AdminUsersPage({ canManage }: { canManage: boolean }) {
     const nextRole = String(form.get('role')) as ApiUser['role']
     const name = String(form.get('name') || '').trim()
     const email = String(form.get('email') || '').trim()
-    if (!name || !email) return
+    const phone = String(form.get('phone') || '').trim()
+    const employeeCode = String(form.get('employeeCode') || '').trim()
+    const incentivePercent = Number(form.get('incentivePercent') || 0)
+    const error = requiredText(name, 'Full name', 120)
+      || requiredText(email, 'Email', 160)
+      || validEmail(email)
+      || validPhone(phone)
+      || (employeeCode ? requiredText(employeeCode, 'Employee code', 30) : '')
+      || validDecimal(incentivePercent, 'Incentive', 0, 100)
+    if (error) {
+      setFormError(error)
+      return
+    }
+    if (users.some((user) => user.email.toLowerCase() === email.toLowerCase())) {
+      setFormError('A user with this email already exists.')
+      return
+    }
+    if (employeeCode && users.some((user) => user.employeeCode.toLowerCase() === employeeCode.toLowerCase())) {
+      setFormError('A user with this employee code already exists.')
+      return
+    }
 
     setUsers((current) => [{
       id: Math.max(0, ...current.map((user) => user.id)) + 1,
       name,
       email,
-      phone: String(form.get('phone') || '').trim(),
-      employeeCode: String(form.get('employeeCode') || '').trim(),
+      phone,
+      employeeCode,
       role: nextRole,
       isActive: true,
-      incentivePercent: Number(form.get('incentivePercent') || 0),
+      incentivePercent,
       lastLogin: 'Never',
     }, ...current])
     event.currentTarget.reset()
+    setFormError('')
     setModalOpen(false)
   }
 
@@ -82,7 +107,7 @@ export default function AdminUsersPage({ canManage }: { canManage: boolean }) {
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
-          {canManage ? <button className="btn primary" type="button" onClick={() => setModalOpen(true)}>+ Add user</button> : null}
+          {canManage ? <button className="btn primary" type="button" onClick={() => { setFormError(''); setModalOpen(true) }}>+ Add user</button> : null}
         </div>
 
         <div className="table-wrap">
@@ -128,23 +153,21 @@ export default function AdminUsersPage({ canManage }: { canManage: boolean }) {
       </div>
 
       {modalOpen ? (
-        <div className="modal-bg" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false) }}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-user-title">
-            <div className="modal-head"><h2 id="add-user-title">Add user</h2><button className="btn icon" type="button" onClick={() => setModalOpen(false)} aria-label="Close">✕</button></div>
+        <Modal title="Add user" onClose={() => setModalOpen(false)} size="medium">
             <form className="user-form" onSubmit={submitUser}>
-              <label className="span-all">Full name<input name="name" required placeholder="Enter user name" /></label>
-              <label>Email<input name="email" type="email" required placeholder="user@jkcs.local" /></label>
-              <label>Phone<input name="phone" placeholder="Phone number" /></label>
-              <label>Employee code<input name="employeeCode" placeholder="EMP004" /></label>
-              <label>Role<select name="role" defaultValue="sales"><option value="admin">Admin</option><option value="manager">Manager</option><option value="sales">Sales</option></select></label>
-              <label>Incentive %<input name="incentivePercent" type="number" min="0" max="100" step="0.1" defaultValue="0" /></label>
+              <FormField className="span-all" label="Full name" name="name" required maxLength={120} placeholder="Enter user name" requiredMark />
+              <FormField label="Email" name="email" type="email" required maxLength={160} placeholder="user@jkcs.local" requiredMark />
+              <FormField label="Phone" name="phone" maxLength={20} placeholder="Phone number" />
+              <FormField label="Employee code" name="employeeCode" maxLength={30} placeholder="EMP004" />
+              <SelectField label="Role" name="role" defaultValue="sales"><option value="admin">Admin</option><option value="manager">Manager</option><option value="sales">Sales</option></SelectField>
+              <FormField label="Incentive %" name="incentivePercent" type="number" min="0" max="100" step="0.1" defaultValue="0" />
+              {formError ? <div className="err span-all" role="alert">{formError}</div> : null}
               <div className="modal-foot span-all">
                 <button className="btn" type="button" onClick={() => setModalOpen(false)}>Cancel</button>
                 <button className="btn primary" type="submit">Add user</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </>
   )

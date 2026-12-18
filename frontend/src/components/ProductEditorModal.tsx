@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { Masters, Product, Variant } from '../types/inventory'
 import type { ProductDraft } from '../types/productDraft'
+import Modal from './shared/Modal'
+import Button from './shared/Button'
 
 interface ProductEditorModalProps {
   product: Product | null
@@ -87,18 +89,19 @@ export default function ProductEditorModal({ product, masters, onClose, onSave }
   }
 
   return (
-    <div className="modal-bg" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
-        <div className="modal-head"><h2 id="product-modal-title">{draft.id ? 'Edit' : 'Add'} product</h2><button className="btn icon" onClick={onClose} aria-label="Close">✕</button></div>
+    <Modal
+      title={draft.id ? 'Edit product' : 'Add product'}
+      onClose={onClose}
+    >
         <form onSubmit={handleSubmit}>
           <div className="fgrid">
-            <label className="span-all">Product name<input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Oxford Plain Shirt" required /></label>
+            <label className="span-all">Product name<input value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Oxford Plain Shirt" required maxLength={160} /></label>
             <label>Product type<select value={draft.type} onChange={(event) => changeType(event.target.value)}>{masters.types.map((type) => <option key={type}>{type}</option>)}</select></label>
             <label>Product brand<select value={draft.brand} onChange={(event) => update('brand', event.target.value)}>{masters.brands.map((brand) => <option key={brand}>{brand}</option>)}</select></label>
             <label>Sub category<select value={draft.sub} onChange={(event) => update('sub', event.target.value)}>{subcategories.map((sub) => <option key={sub}>{sub}</option>)}</select></label>
             <label>Size system<select value={draft.sizeSystem} onChange={(event) => changeSizeSystem(event.target.value)}>{Object.keys(masters.sizeSystems).map((system) => <option key={system}>{system}</option>)}</select></label>
-            <label>Price (₹)<input type="number" min="0" value={draft.price} onChange={(event) => update('price', Number(event.target.value))} required /></label>
-            <label>Low-stock alert at (units)<input type="number" min="0" value={draft.lowAt} onChange={(event) => update('lowAt', Number(event.target.value))} /></label>
+            <label>Price (₹)<input type="number" min="0.01" step="0.01" value={draft.price} onChange={(event) => update('price', Number(event.target.value))} required /></label>
+            <label>Low-stock alert at (units)<input type="number" min="0" step="1" value={draft.lowAt} onChange={(event) => update('lowAt', Number(event.target.value))} /></label>
             <label className="span-all">Description<textarea rows={2} value={draft.desc} onChange={(event) => update('desc', event.target.value)} /></label>
           </div>
           <h3 className="sect">Variants <span className="muted small">— each size / colour / material gets its own unique barcode</span></h3>
@@ -107,15 +110,14 @@ export default function ProductEditorModal({ product, masters, onClose, onSave }
               <td><select value={variant.size} onChange={(event) => updateVariant(index, 'size', event.target.value)}>{sizeOptions.map((size) => <option key={size}>{size}</option>)}</select></td>
               <td><select value={variant.color} onChange={(event) => updateVariant(index, 'color', event.target.value)}>{masters.colors.map((color) => <option key={color}>{color}</option>)}</select></td>
               <td><select value={variant.material} onChange={(event) => updateVariant(index, 'material', event.target.value)}>{masters.materials.map((material) => <option key={material}>{material}</option>)}</select></td>
-              <td><input type="number" min="0" value={variant.stock} onChange={(event) => updateVariant(index, 'stock', Math.max(0, Number(event.target.value)))} /></td>
-              <td><input value={variant.barcode} onChange={(event) => updateVariant(index, 'barcode', event.target.value)} placeholder="Auto-generate" /></td>
+              <td><input type="number" min="0" step="1" value={variant.stock} onChange={(event) => updateVariant(index, 'stock', Math.max(0, Number(event.target.value)))} /></td>
+              <td><input value={variant.barcode} onChange={(event) => updateVariant(index, 'barcode', event.target.value)} maxLength={60} placeholder="Auto-generate" /></td>
               <td><button type="button" className="btn icon danger" onClick={() => setDraft((current) => ({ ...current, variants: current.variants.filter((_, variantIndex) => variantIndex !== index) }))} title="Remove variant">✕</button></td>
             </tr>)}</tbody>
           </table></div>
-          <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setDraft((current) => ({ ...current, variants: [...current.variants, blankVariant(masters, current.sizeSystem)] }))}>+ Add variant</button>
-          <div className="modal-foot"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn primary">Save product</button></div>
+          <Button size="small" style={{ marginTop: 8 }} onClick={() => setDraft((current) => ({ ...current, variants: [...current.variants, blankVariant(masters, current.sizeSystem)] }))}>+ Add variant</Button>
+          <div className="modal-foot"><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Save product</Button></div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

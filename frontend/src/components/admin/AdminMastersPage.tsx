@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEventHandler } from 'react'
 import { colorFor } from '../../data/seedData'
 import type { Masters } from '../../types/inventory'
+import { validInteger } from '../../utils/validation'
 
 interface AdminMastersPageProps {
   masters: Masters
@@ -15,6 +16,7 @@ interface AdminMastersPageProps {
 export default function AdminMastersPage({ masters, canManage, inputs, onInputChange, onSubmit, onRemove, onSaveLabelSettings }: AdminMastersPageProps) {
   const [labelWidth, setLabelWidth] = useState(masters.barcodeLabel.widthMm)
   const [labelHeight, setLabelHeight] = useState(masters.barcodeLabel.heightMm)
+  const [labelError, setLabelError] = useState('')
 
   useEffect(() => {
     setLabelWidth(masters.barcodeLabel.widthMm)
@@ -37,12 +39,18 @@ export default function AdminMastersPage({ masters, canManage, inputs, onInputCh
       <p className="muted small">LP46 Lite custom PDF and print size</p>
       <form onSubmit={(event) => {
         event.preventDefault()
+        const widthError = validInteger(labelWidth, 'Width', 20, 300)
+        const heightError = validInteger(labelHeight, 'Height', 20, 300)
+        const error = widthError || heightError
+        setLabelError(error)
+        if (error) return
         void onSaveLabelSettings(labelWidth, labelHeight)
       }}>
         <div className="barcode-label-fields">
           <label>Width (mm)<input type="number" min="20" max="300" value={labelWidth} onChange={(event) => setLabelWidth(Number(event.target.value) || 20)} /></label>
           <label>Height (mm)<input type="number" min="20" max="300" value={labelHeight} onChange={(event) => setLabelHeight(Number(event.target.value) || 20)} /></label>
         </div>
+        {labelError ? <div className="field-error" role="alert">{labelError}</div> : null}
         <button className="btn primary sm" type="submit">Save label size</button>
       </form>
     </div> : null}

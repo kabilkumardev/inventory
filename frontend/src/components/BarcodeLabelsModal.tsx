@@ -3,6 +3,9 @@ import type { BarcodeLabelDto } from '../services/inventoryApi'
 import Code39Barcode from './Code39Barcode'
 import { jsPDF } from 'jspdf'
 import { useEffect } from 'react'
+import Modal from './shared/Modal'
+import Button from './shared/Button'
+import PageState from './shared/PageState'
 
 interface BarcodeLabelsModalProps {
   product: Product
@@ -120,20 +123,28 @@ export default function BarcodeLabelsModal({ product, labels, loading, error, la
 
   return (
     <>
-      <div className="modal-bg" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="labels-title">
-          <div className="modal-head"><h2 id="labels-title">Barcode labels — {product.name}</h2><button className="btn icon" onClick={onClose} aria-label="Close">✕</button></div>
-          {loading ? <div className="empty">Loading labels…</div> : error ? <div className="scan-err">{error}</div> : (
+      <Modal
+        title={`Barcode labels — ${product.name}`}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>Close</Button>
+            <Button disabled={loading || Boolean(error) || !labels.length} onClick={downloadPdf}>Download PDF</Button>
+            <Button variant="primary" disabled={loading || Boolean(error) || !labels.length} onClick={printLabels}>Print labels</Button>
+          </>
+        }
+      >
+          <PageState
+            loading={loading}
+            error={error}
+            empty={!loading && !error && !labels.length}
+            loadingText="Loading labels…"
+            emptyText="No barcode labels available."
+          >
             <div className="labels">{renderLabels()}</div>
-          )}
+          </PageState>
           <div className="label-size-summary muted small">LP46 Lite label size: {labelSettings.widthMm} × {labelSettings.heightMm} mm</div>
-          <div className="modal-foot">
-            <button className="btn" onClick={onClose}>Close</button>
-            <button className="btn" disabled={loading || Boolean(error) || !labels.length} onClick={downloadPdf}>Download PDF</button>
-            <button className="btn primary" disabled={loading || Boolean(error) || !labels.length} onClick={printLabels}>Print labels</button>
-          </div>
-        </div>
-      </div>
+      </Modal>
       {!loading && !error && labels.length > 0 ? <div id="print-area" aria-hidden="true"><div className="labels">{renderLabels()}</div></div> : null}
     </>
   )

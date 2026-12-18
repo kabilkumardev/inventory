@@ -33,6 +33,8 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   authenticated?: boolean
+  signal?: AbortSignal
+  timeoutMs?: number
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -44,16 +46,28 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   let response: Response
+  const controller = new AbortController()
+  const abortFromCaller = () => controller.abort()
+  options.signal?.addEventListener('abort', abortFromCaller, { once: true })
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000)
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method || 'GET',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: controller.signal,
     })
   } catch (error) {
+    options.signal?.removeEventListener('abort', abortFromCaller)
+    window.clearTimeout(timeout)
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError('The request timed out or was cancelled.', 0)
+    }
     const message = error instanceof Error ? error.message : 'Network request failed'
     throw new ApiError(`Unable to reach the JKCS-MS API at ${API_BASE_URL}: ${message}`, 0)
   }
+  options.signal?.removeEventListener('abort', abortFromCaller)
+  window.clearTimeout(timeout)
 
   if (response.status === 204) return undefined as T
 

@@ -8,6 +8,7 @@ import useStorefront from './hooks/useStorefront'
 import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
 import { labelVariant } from './utils/inventory'
+import { requiredText, validDecimal, validInteger } from './utils/validation'
 import {
   ApiError,
   apiErrorMessage,
@@ -118,6 +119,7 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null)
   const [dashboardError, setDashboardError] = useState('')
+  const [dashboardDays, setDashboardDays] = useState(7)
   const [productQuery, setProductQuery] = useState('')
   const [productType, setProductType] = useState('All')
   const [inventoryQuery, setInventoryQuery] = useState('')
@@ -196,7 +198,8 @@ function App() {
   useEffect(() => {
     if (!session || page !== 'admin' || adminPage !== 'dashboard') return
     let active = true
-    getDashboard().then((data) => {
+    const controller = new AbortController()
+    getDashboard(dashboardDays, controller.signal).then((data) => {
       if (active) {
         setDashboard(data)
         setDashboardError('')
@@ -204,8 +207,11 @@ function App() {
     }).catch((error: unknown) => {
       if (active) setDashboardError(apiErrorMessage(error))
     })
-    return () => { active = false }
-  }, [session, page, adminPage])
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [session, page, adminPage, dashboardDays])
 
   useEffect(() => {
     document.body.classList.toggle('noscroll', modalOpen)
@@ -242,7 +248,7 @@ function App() {
     }
     if (page === 'admin' && adminPage === 'dashboard') {
       try {
-        setDashboard(await getDashboard())
+        setDashboard(await getDashboard(dashboardDays))
         setDashboardError('')
       } catch (error) {
         setDashboardError(apiErrorMessage(error))
@@ -349,8 +355,14 @@ function App() {
   }
 
   const saveProduct = async (draft: ProductDraft) => {
-    if (!draft.name.trim()) return notify('Please enter a product name.', 'bad')
-    if (!(draft.price > 0)) return notify('Price must be greater than 0.', 'bad')
+    const nameError = requiredText(draft.name, 'Product name', 160)
+    if (nameError) return notify(nameError, 'bad')
+    const priceError = validDecimal(draft.price, 'Price', 0.01, 999999999999)
+    if (priceError) return notify(priceError, 'bad')
+    if (draft.lowAt !== undefined) {
+      const lowAtError = validInteger(draft.lowAt, 'Low-stock alert', 0, 999999)
+      if (lowAtError) return notify(lowAtError, 'bad')
+    }
     if (!draft.variants.length) return notify('Add at least one variant.', 'bad')
 
     const combinations = new Set<string>()
@@ -362,8 +374,12 @@ function App() {
 
     const usedCodes = new Set<string>()
     for (const variant of draft.variants) {
+      const stockError = validInteger(variant.stock, 'Variant stock', 0, 999999)
+      if (stockError) return notify(stockError, 'bad')
       const code = variant.barcode.trim()
       if (!code) continue
+      if (code.length > 60) return notify('Barcode must be 60 characters or fewer.', 'bad')
+      if (!/^[A-Za-z0-9 .$\-\/+%]+$/.test(code)) return notify(`Invalid barcode characters: ${code}`, 'bad')
       if (usedCodes.has(code.toLowerCase())) return notify(`Barcode ${code} is used twice in this product.`, 'bad')
       usedCodes.add(code.toLowerCase())
       const existing = inventory.products.flatMap((item) => item.variants.map((itemVariant) => ({ product: item, variant: itemVariant })))
@@ -535,13 +551,20 @@ function App() {
   />
   const retryDashboard = async () => {
     try {
-      setDashboard(await getDashboard())
+      setDashboard(await getDashboard(dashboardDays))
       setDashboardError('')
     } catch (error) {
       setDashboardError(apiErrorMessage(error))
     }
   }
-  const adminDashboardContent = <AdminDashboardPage dashboard={dashboard} error={dashboardError} scannerDetected={scannerDetected} onRetry={() => { void retryDashboard() }} />
+  const adminDashboardContent = <AdminDashboardPage
+    dashboard={dashboard}
+    error={dashboardError}
+    scannerDetected={scannerDetected}
+    days={dashboardDays}
+    onDaysChange={setDashboardDays}
+    onRetry={() => { void retryDashboard() }}
+  />
   const adminProductsContent = <AdminProductsPage
         products={inventory.products}
         types={inventory.masters.types}
@@ -604,6 +627,7 @@ function App() {
           }
         }}
       />
+  const adminUsersContent = <AdminUsersPage canManage={user?.role === 'admin'} />
   const billingContent = <BillingPage
     masters={inventory.masters}
     role={user?.role ?? 'sales'}
@@ -642,6 +666,7 @@ function App() {
           billing: billingContent,
           sales: salesHistoryContent,
           masters: adminMastersContent,
+          users: adminUsersContent,
         }}
         adminLayoutProps={{
           role: user?.role ?? 'sales',

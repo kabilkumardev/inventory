@@ -49,39 +49,50 @@ export default function useStorefront({ isStorePage, isProductPage, productId }:
   useEffect(() => {
     if (!isStorePage || isProductPage || !filtersReady) return
     let active = true
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
     // The effect owns this request, so its loading state starts with the request.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true)
-    setError('')
+      setLoading(true)
+      setError('')
     const categoryId = categories.find((item) => item.name === category)?.id
     const brandId = brands.find((item) => item.name === brand)?.id
     const storeSort = sort === 'low' ? 'price_asc' : sort === 'high' ? 'price_desc' : sort as 'featured' | 'popular'
-    listStoreProducts({ categoryId, brandId, q: query.trim(), sort: storeSort }).then((nextProducts) => {
-      if (active) setProducts(nextProducts)
-    }).catch((reason: unknown) => {
-      if (active) setError(apiErrorMessage(reason))
-    }).finally(() => {
-      if (active) setLoading(false)
-    })
-    return () => { active = false }
+      listStoreProducts({ categoryId, brandId, q: query.trim(), sort: storeSort, signal: controller.signal }).then((nextProducts) => {
+        if (active) setProducts(nextProducts)
+      }).catch((reason: unknown) => {
+        if (active) setError(apiErrorMessage(reason))
+      }).finally(() => {
+        if (active) setLoading(false)
+      })
+    }, 300)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      controller.abort()
+    }
   }, [isStorePage, isProductPage, filtersReady, categories, brands, category, brand, query, sort])
 
   useEffect(() => {
     if (!isStorePage || !isProductPage || !productId) return
     let active = true
+    const controller = new AbortController()
     // The effect owns this request, so its loading state starts with the request.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDetailLoading(true)
     setDetailError('')
     setProduct(null)
-    getStoreProduct(productId).then((nextProduct) => {
+    getStoreProduct(productId, controller.signal).then((nextProduct) => {
       if (active) setProduct(nextProduct)
     }).catch((reason: unknown) => {
       if (active) setDetailError(apiErrorMessage(reason))
     }).finally(() => {
       if (active) setDetailLoading(false)
     })
-    return () => { active = false }
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [isStorePage, isProductPage, productId])
 
   return {

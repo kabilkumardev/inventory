@@ -43,7 +43,7 @@ export default function AdminLayout({
         onLogout={onLogout}
       />
       <main className="main">
-        <div className="topbar"><div><h1>{title}</h1><div className="muted">{page === 'dashboard' ? 'Overall analytics for products, stock and sales' : page === 'billing' ? 'Scan items, take payment, and print customer receipts' : page === 'sales' ? 'Find completed invoices and reprint customer receipts' : 'Manage products, stock and store lookup values'}</div></div>
+        <div className="topbar"><div><h1>{title}</h1></div>
           {page === 'dashboard' ? <div><Link className="btn" to="/admin/scan">Scan barcode</Link> {canManage ? <button className="btn primary" onClick={onAddProduct}>+ Add product</button> : null}</div> : null}
         </div>
         {inventoryError ? <div className="scan-err">{inventoryError} <button className="btn sm" onClick={onRetryInventory}>Retry</button></div> : null}

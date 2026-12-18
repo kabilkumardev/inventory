@@ -11,6 +11,7 @@ import {
   type SalePaymentMethod,
 } from '../../services/inventoryApi'
 import { calculateCart, formatMoney, moneyToCents, type CartLine } from '../../utils/billing'
+import { validDecimal, validPhone } from '../../utils/validation'
 import SaleReceipt from './SaleReceipt'
 
 interface BillingPageProps {
@@ -135,10 +136,11 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
       return () => window.clearTimeout(timer)
     }
     let active = true
+    const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setSearchLoading(true)
       setSearchError('')
-      searchPosProducts({ q: trimmed, categoryId: selectedCategory, brandId: selectedBrand }).then((products) => {
+      searchPosProducts({ q: trimmed, categoryId: selectedCategory, brandId: selectedBrand, signal: controller.signal }).then((products) => {
         if (active) setSearchResults(products)
       }).catch((error: unknown) => {
         if (active) setSearchError(apiErrorMessage(error))
@@ -149,6 +151,7 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
     return () => {
       active = false
       window.clearTimeout(timer)
+      controller.abort()
     }
   }, [query, categoryId, brandId])
 
@@ -214,6 +217,23 @@ export default function BillingPage({ masters, role, onSaleComplete }: BillingPa
 
   async function completeSale() {
     if (!cart.length || !paymentReady || receivedCents < totals.grandTotalCents || hasUnconfirmedDigital) return
+    const customerPhoneError = validPhone(customerPhone)
+    const storePhoneError = validPhone(storePhone)
+    if (customerPhoneError) {
+      setSaleError(customerPhoneError)
+      return
+    }
+    if (storePhoneError) {
+      setSaleError(storePhoneError)
+      return
+    }
+    for (const line of cart) {
+      const discountError = validDecimal(line.discountInput || 0, 'Discount', 0, 100)
+      if (discountError) {
+        setSaleError(discountError)
+        return
+      }
+    }
     const total = formatMoney(totals.grandTotalCents / 100)
     if (!window.confirm(`Complete this sale for ${total}? This will reduce stock and save the invoice.`)) return
     setSaleLoading(true)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiErrorMessage } from '../../services/api'
 import { getSale, listSales, type SaleDto } from '../../services/inventoryApi'
 import { formatMoney } from '../../utils/billing'
@@ -18,14 +18,28 @@ export default function SalesHistoryPage() {
   const [selectedSale, setSelectedSale] = useState<SaleDto | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const detailControllerRef = useRef<AbortController | null>(null)
   const limit = 20
+
+  useEffect(() => () => detailControllerRef.current?.abort(), [])
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
+    if (from && to && from > to) {
+      setError('The from date cannot be after the to date.')
+      setSales([])
+      setTotal(0)
+      setLoading(false)
+      return () => {
+        active = false
+        controller.abort()
+      }
+    }
     const timer = window.setTimeout(() => {
       setLoading(true)
       setError('')
-      listSales({ q: query.trim(), from, to, page, limit }).then((response) => {
+      listSales({ q: query.trim(), from, to, page, limit, signal: controller.signal }).then((response) => {
         if (!active) return
         setSales(response.data)
         setTotal(response.meta.total)
@@ -38,14 +52,18 @@ export default function SalesHistoryPage() {
     return () => {
       active = false
       window.clearTimeout(timer)
+      controller.abort()
     }
   }, [query, from, to, page])
 
   async function showInvoice(saleId: number) {
+    detailControllerRef.current?.abort()
+    const controller = new AbortController()
+    detailControllerRef.current = controller
     setDetailLoading(true)
     setDetailError('')
     try {
-      setSelectedSale(await getSale(saleId))
+      setSelectedSale(await getSale(saleId, controller.signal))
     } catch (reason) {
       setDetailError(apiErrorMessage(reason))
     } finally {

@@ -2,18 +2,28 @@ import { Link } from 'react-router-dom'
 import ProductIllustration from '../ProductIllustration'
 import type { DashboardDto } from '../../services/inventoryApi'
 import { getAge, money } from '../../utils/inventory'
+import { useMemo } from 'react'
 
 interface AdminDashboardPageProps {
   dashboard: DashboardDto | null
   error: string
   scannerDetected: boolean
+  days: number
+  onDaysChange: (days: number) => void
   onRetry: () => void
 }
 
-export default function AdminDashboardPage({ dashboard, error, scannerDetected, onRetry }: AdminDashboardPageProps) {
-  if (!dashboard) return <div className={error ? 'scan-err' : 'empty'}>{error || 'Loading dashboard…'}</div>
-
+export default function AdminDashboardPage({ dashboard, error, scannerDetected, days, onDaysChange, onRetry }: AdminDashboardPageProps) {
   const report = dashboard
+  const maxima = useMemo(() => report ? [
+    Math.max(1, ...report.stockByCategory.map((item) => item.units)),
+    Math.max(1, ...report.revenueByCategory.map((item) => item.revenue)),
+    Math.max(1, ...report.revenueByBrand.map((item) => item.revenue)),
+    Math.max(1, ...report.sales.days.map((item) => item.revenue)),
+    Math.max(1, ...report.topProducts.map((item) => item.unitsSold)),
+  ] : [1, 1, 1, 1, 1], [report])
+  if (!report) return <div className={error ? 'scan-err' : 'empty'}>{error || 'Loading dashboard…'}</div>
+  const [maxStock, maxRevenue, maxBrandRevenue, maxDailyRevenue, maxSold] = maxima
   const tiles = [
     ['Products', report.tiles.products, `${report.tiles.variants} variants / barcodes`, ''],
     ['Units in stock', report.tiles.units.toLocaleString('en-IN'), 'across all categories', ''],
@@ -23,11 +33,6 @@ export default function AdminDashboardPage({ dashboard, error, scannerDetected, 
     ['Low stock', report.tiles.lowStock, 'variants at / below alert', 'warn'],
     ['Out of stock', report.tiles.outOfStock, 'variants', 'bad'],
   ]
-  const maxStock = Math.max(1, ...report.stockByCategory.map((item) => item.units))
-  const maxRevenue = Math.max(1, ...report.revenueByCategory.map((item) => item.revenue))
-  const maxBrandRevenue = Math.max(1, ...report.revenueByBrand.map((item) => item.revenue))
-  const maxDailyRevenue = Math.max(1, ...report.sales.days.map((item) => item.revenue))
-  const maxSold = Math.max(1, ...report.topProducts.map((item) => item.unitsSold))
   const reasonLabel = (reason: string) => reason === 'stock_in' || reason === 'opening' ? 'Stock In'
     : reason === 'sale' ? 'Sale' : reason === 'return' ? 'Return'
       : reason === 'damaged' ? 'Damaged' : 'Adjustment'
@@ -37,22 +42,27 @@ export default function AdminDashboardPage({ dashboard, error, scannerDetected, 
       {error ? <div className="scan-err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div> : null}
       <div className={`scanner-status-card${scannerDetected ? ' detected' : ''}`} role="status" aria-live="polite">
         <span className="scanner-status-dot" aria-hidden="true" />
-        <div><b>Barcode scanner: {scannerDetected ? 'Detected' : 'Not detected'}</b>
-          <div className="muted small">{scannerDetected
-            ? 'Barcode input was detected during this session.'
-            : 'Scan a barcode to check the scanner. A USB scanner cannot be verified while idle.'}</div>
-        </div>
+        <b>Barcode scanner</b>
       </div>
       <div className="tiles">{tiles.map(([title, number, note, style]) => <div key={title} className={`tile ${style}`}><div className="label">{title}</div><div className="value">{number}</div><div className="muted small">{note}</div></div>)}</div>
       <div className="grid2">
-        <div className="card"><h3>Sales — last 7 days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>
-          <div className="vbars">{report.sales.days.map((item) => <div className="col" key={item.date} title={`${money(item.revenue)} · ${item.units} units`}>
-            <span className="small muted">{item.units}</span><div className="bar" style={{ height: `${Math.max(2, Math.round(item.revenue / maxDailyRevenue * 120))}px` }} />
-            <span className="small">{new Date(`${item.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })}</span>
-          </div>)}</div><div className="muted small" style={{ marginTop: 6 }}>Bar height = revenue · number = units sold</div>
+        <div className="card sales-chart-card"><div className="sales-chart-head">
+          <h3>Sales — last {days} days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>
+          <div className="sales-range" aria-label="Dashboard date range">
+            {[7, 30, 90].map((range) => <button key={range} type="button" className={days === range ? 'active' : ''} onClick={() => onDaysChange(range)}>{range}D</button>)}
+          </div>
+        </div>
+          <div className={`vbars ${days > 30 ? 'vbars-many' : ''}`}>{report.sales.days.map((item) => {
+            const date = new Date(`${item.date}T12:00:00`)
+            return <div className="col" key={item.date} title={`${date.toLocaleDateString('en-IN')} · ${money(item.revenue)} · ${item.units} units`}>
+              <span className="chart-units">{item.units}</span>
+              <div className="bar" style={{ height: `${Math.max(3, Math.round(item.revenue / maxDailyRevenue * 48))}px` }} />
+              <span className="chart-date">{date.toLocaleDateString('en-IN', days <= 7 ? { day: '2-digit', month: 'short' } : { day: '2-digit', month: '2-digit' })}</span>
+            </div>
+          })}</div><div className="muted small chart-caption">Bar height = revenue · number = units sold</div>
         </div>
         <div className="card"><h3>Stock by category</h3>{report.stockByCategory.map((item) => <div className="hbar" key={`stock-${item.name}`}><span>{item.name}</span><div className="track"><div className="fill" style={{ width: `${Math.max(2, item.units / maxStock * 100)}%` }} /></div><span className="hv">{item.units} units</span></div>)}
-          <h3 style={{ marginTop: 20 }}>Revenue by category</h3>{report.revenueByCategory.map((item) => <div className="hbar" key={`revenue-${item.id}`}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}
+          <h3 style={{ marginTop: 8 }}>Revenue by category</h3>{report.revenueByCategory.map((item) => <div className="hbar" key={`revenue-${item.id}`}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}
         </div>
         <div className="card"><h3>Most selling products</h3><ul className="list">{report.topProducts.map((product, index) => (
           <li key={product.productId}><span className="rank-n">{index + 1}</span><div className="grow"><b>{product.name}</b><div className="muted small">{product.brand || '—'} · {money(product.revenue)}</div><div className="track"><div className="fill" style={{ width: `${product.unitsSold / maxSold * 100}%` }} /></div></div><span className="num"><b>{product.unitsSold}</b> <span className="muted small">sold</span></span></li>

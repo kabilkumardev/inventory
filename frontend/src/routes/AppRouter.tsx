@@ -54,7 +54,7 @@ export default function AppRouter({
           <Route path="billing" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.billing}</RoleRoute>} />
           <Route path="sales" element={<RoleRoute user={user} allow={['admin', 'manager', 'sales']} redirectTo={adminHome}>{adminPages.sales}</RoleRoute>} />
           <Route path="masters" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.masters}</RoleRoute>} />
-          <Route path="users" element={<RoleRoute user={user} allow={['admin', 'manager']} redirectTo={adminHome}>{adminPages.users}</RoleRoute>} />
+          <Route path="users" element={<RoleRoute user={user} allow={['admin']} redirectTo={adminHome}>{adminPages.users}</RoleRoute>} />
           <Route path="*" element={<Navigate to={adminHome} replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />

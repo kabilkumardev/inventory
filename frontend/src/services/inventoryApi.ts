@@ -338,12 +338,13 @@ export async function searchPosProducts(input: {
   q?: string
   categoryId?: number
   brandId?: number
+  signal?: AbortSignal
 }): Promise<Product[]> {
   const query = new URLSearchParams({ page: '1', limit: '100' })
   if (input.q) query.set('q', input.q)
   if (input.categoryId) query.set('categoryId', String(input.categoryId))
   if (input.brandId) query.set('brandId', String(input.brandId))
-  const response = await apiRequest<Page<ProductDto>>(`/products?${query}`)
+  const response = await apiRequest<Page<ProductDto>>(`/products?${query}`, { signal: input.signal })
   return response.data.map(mapProduct)
 }
 
@@ -375,16 +376,17 @@ export async function listSales(input: {
   to?: string
   page?: number
   limit?: number
+  signal?: AbortSignal
 }): Promise<{ data: SaleDto[]; meta: { page: number; limit: number; total: number } }> {
   const query = new URLSearchParams({ page: String(input.page || 1), limit: String(input.limit || 20) })
   if (input.q) query.set('q', input.q)
   if (input.from) query.set('from', input.from)
   if (input.to) query.set('to', input.to)
-  return apiRequest(`/billing?${query}`)
+  return apiRequest(`/billing?${query}`, { signal: input.signal })
 }
 
-export async function getSale(id: number): Promise<SaleDto> {
-  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`)
+export async function getSale(id: number, signal?: AbortSignal): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`, { signal })
   return response.data
 }
 
@@ -460,8 +462,8 @@ export async function loadAdminInventory(): Promise<InventoryData> {
   }
 }
 
-export async function getDashboard(days = 7): Promise<DashboardDto> {
-  const response = await apiRequest<Envelope<DashboardDto>>(`/dashboard?days=${days}`)
+export async function getDashboard(days = 7, signal?: AbortSignal): Promise<DashboardDto> {
+  const response = await apiRequest<Envelope<DashboardDto>>(`/dashboard?days=${days}`, { signal })
   return response.data
 }
 
@@ -526,6 +528,7 @@ export async function listStoreProducts(params: {
   brandId?: number
   q?: string
   sort?: 'featured' | 'popular' | 'price_asc' | 'price_desc' | 'newest'
+  signal?: AbortSignal
 }): Promise<Product[]> {
   const query = new URLSearchParams({ page: '1', limit: '60', sort: params.sort || 'featured' })
   if (params.categoryId) query.set('categoryId', String(params.categoryId))
@@ -534,7 +537,7 @@ export async function listStoreProducts(params: {
   const products: StoreCardDto[] = []
   for (let page = 1; ; page += 1) {
     query.set('page', String(page))
-    const response = await apiRequest<Page<StoreCardDto>>(`/store/products?${query}`, { authenticated: false })
+    const response = await apiRequest<Page<StoreCardDto>>(`/store/products?${query}`, { authenticated: false, signal: params.signal })
     products.push(...response.data)
     if (products.length >= response.meta.total) break
     if (!response.data.length) throw new Error('The store endpoint returned an incomplete paginated response.')
@@ -542,8 +545,8 @@ export async function listStoreProducts(params: {
   return products.map(mapStoreCard)
 }
 
-export async function getStoreProduct(id: string): Promise<Product> {
-  const response = await apiRequest<Envelope<StoreProductDto>>(`/store/products/${encodeURIComponent(id)}`, { authenticated: false })
+export async function getStoreProduct(id: string, signal?: AbortSignal): Promise<Product> {
+  const response = await apiRequest<Envelope<StoreProductDto>>(`/store/products/${encodeURIComponent(id)}`, { authenticated: false, signal })
   return mapStoreDetail(response.data)
 }
 
