@@ -119,7 +119,6 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null)
   const [dashboardError, setDashboardError] = useState('')
-  const [dashboardDays, setDashboardDays] = useState(7)
   const [productQuery, setProductQuery] = useState('')
   const [productType, setProductType] = useState('All')
   const [inventoryQuery, setInventoryQuery] = useState('')
@@ -199,7 +198,7 @@ function App() {
     if (!session || page !== 'admin' || adminPage !== 'dashboard') return
     let active = true
     const controller = new AbortController()
-    getDashboard(dashboardDays, controller.signal).then((data) => {
+    getDashboard(7, controller.signal).then((data) => {
       if (active) {
         setDashboard(data)
         setDashboardError('')
@@ -211,7 +210,7 @@ function App() {
       active = false
       controller.abort()
     }
-  }, [session, page, adminPage, dashboardDays])
+  }, [session, page, adminPage])
 
   useEffect(() => {
     document.body.classList.toggle('noscroll', modalOpen)
@@ -248,7 +247,7 @@ function App() {
     }
     if (page === 'admin' && adminPage === 'dashboard') {
       try {
-        setDashboard(await getDashboard(dashboardDays))
+        setDashboard(await getDashboard())
         setDashboardError('')
       } catch (error) {
         setDashboardError(apiErrorMessage(error))
@@ -551,7 +550,7 @@ function App() {
   />
   const retryDashboard = async () => {
     try {
-      setDashboard(await getDashboard(dashboardDays))
+      setDashboard(await getDashboard())
       setDashboardError('')
     } catch (error) {
       setDashboardError(apiErrorMessage(error))
@@ -561,8 +560,6 @@ function App() {
     dashboard={dashboard}
     error={dashboardError}
     scannerDetected={scannerDetected}
-    days={dashboardDays}
-    onDaysChange={setDashboardDays}
     onRetry={() => { void retryDashboard() }}
   />
   const adminProductsContent = <AdminProductsPage

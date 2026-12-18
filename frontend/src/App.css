@@ -113,18 +113,9 @@ tbody tr:last-child td{border-bottom:0}
 .hbar{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:8px;margin:3px 0;font-size:12px}
 .hbar .track{margin:0;height:10px}
 .hv{font-variant-numeric:tabular-nums;color:var(--muted);min-width:64px;text-align:right}
-.vbars{display:flex;align-items:flex-end;gap:4px;height:72px;padding:2px 2px 0;overflow-x:auto;overflow-y:hidden}
-.vbars .col{flex:1 0 34px;min-width:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:100%}
-.vbars .bar{width:100%;max-width:24px;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px}
-.vbars-many .col{flex-basis:34px;min-width:34px}
-.chart-units{font-size:10px;line-height:1;color:var(--muted)}
-.chart-date{font-size:10px;line-height:1.1;white-space:nowrap;color:var(--muted)}
-.sales-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
-.sales-chart-head h3{margin:0}
-.sales-range{display:flex;gap:3px}
-.sales-range button{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:6px;padding:3px 7px;font-size:11px;font-weight:700}
-.sales-range button.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.chart-caption{margin-top:3px;font-size:10px}
+.vbars{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:8px}
+.vbars .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.vbars .bar{width:100%;max-width:38px;background:var(--accent);border-radius:6px 6px 0 0;min-height:2px}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
 .list li:last-child{border-bottom:0}
@@ -301,7 +292,6 @@ tbody tr:last-child td{border-bottom:0}
   .billing-workspace{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:650px){
-  .sales-chart-head{align-items:flex-start}
   .user-form{grid-template-columns:minmax(0,1fr)}
   .users-toolbar{grid-template-columns:minmax(0,1fr)}
   .billing-scan-form{grid-template-columns:minmax(0,1fr) auto}

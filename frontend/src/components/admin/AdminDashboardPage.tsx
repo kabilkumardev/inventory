@@ -8,12 +8,10 @@ interface AdminDashboardPageProps {
   dashboard: DashboardDto | null
   error: string
   scannerDetected: boolean
-  days: number
-  onDaysChange: (days: number) => void
   onRetry: () => void
 }
 
-export default function AdminDashboardPage({ dashboard, error, scannerDetected, days, onDaysChange, onRetry }: AdminDashboardPageProps) {
+export default function AdminDashboardPage({ dashboard, error, scannerDetected, onRetry }: AdminDashboardPageProps) {
   const report = dashboard
   const maxima = useMemo(() => report ? [
     Math.max(1, ...report.stockByCategory.map((item) => item.units)),
@@ -46,20 +44,11 @@ export default function AdminDashboardPage({ dashboard, error, scannerDetected, 
       </div>
       <div className="tiles">{tiles.map(([title, number, note, style]) => <div key={title} className={`tile ${style}`}><div className="label">{title}</div><div className="value">{number}</div><div className="muted small">{note}</div></div>)}</div>
       <div className="grid2">
-        <div className="card sales-chart-card"><div className="sales-chart-head">
-          <h3>Sales — last {days} days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>
-          <div className="sales-range" aria-label="Dashboard date range">
-            {[7, 30, 90].map((range) => <button key={range} type="button" className={days === range ? 'active' : ''} onClick={() => onDaysChange(range)}>{range}D</button>)}
-          </div>
-        </div>
-          <div className={`vbars ${days > 30 ? 'vbars-many' : ''}`}>{report.sales.days.map((item) => {
-            const date = new Date(`${item.date}T12:00:00`)
-            return <div className="col" key={item.date} title={`${date.toLocaleDateString('en-IN')} · ${money(item.revenue)} · ${item.units} units`}>
-              <span className="chart-units">{item.units}</span>
-              <div className="bar" style={{ height: `${Math.max(3, Math.round(item.revenue / maxDailyRevenue * 48))}px` }} />
-              <span className="chart-date">{date.toLocaleDateString('en-IN', days <= 7 ? { day: '2-digit', month: 'short' } : { day: '2-digit', month: '2-digit' })}</span>
-            </div>
-          })}</div><div className="muted small chart-caption">Bar height = revenue · number = units sold</div>
+        <div className="card"><h3>Sales — last 7 days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>
+          <div className="vbars">{report.sales.days.map((item) => <div className="col" key={item.date} title={`${money(item.revenue)} · ${item.units} units`}>
+            <span className="small muted">{item.units}</span><div className="bar" style={{ height: `${Math.max(2, Math.round(item.revenue / maxDailyRevenue * 120))}px` }} />
+            <span className="small">{new Date(`${item.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })}</span>
+          </div>)}</div><div className="muted small" style={{ marginTop: 6 }}>Bar height = revenue · number = units sold</div>
         </div>
         <div className="card"><h3>Stock by category</h3>{report.stockByCategory.map((item) => <div className="hbar" key={`stock-${item.name}`}><span>{item.name}</span><div className="track"><div className="fill" style={{ width: `${Math.max(2, item.units / maxStock * 100)}%` }} /></div><span className="hv">{item.units} units</span></div>)}
           <h3 style={{ marginTop: 8 }}>Revenue by category</h3>{report.revenueByCategory.map((item) => <div className="hbar" key={`revenue-${item.id}`}><span>{item.name}</span><div className="track"><div className="fill alt" style={{ width: `${Math.max(2, item.revenue / maxRevenue * 100)}%` }} /></div><span className="hv">{money(item.revenue)}</span></div>)}
