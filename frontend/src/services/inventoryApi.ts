@@ -384,10 +384,6 @@ export async function listSales(input: {
   return apiRequest(`/billing?${query}`, { signal: input.signal })
 }
 
-<<<<<<< HEAD
-export async function getSale(id: number, signal?: AbortSignal): Promise<SaleDto> {
-  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`, { signal })
-=======
 export interface StaffUserDto {
   id: number
   name: string
@@ -467,9 +463,8 @@ export async function deleteRole(id: number): Promise<void> {
   await apiRequest<void>(`/roles/${id}`, { method: 'DELETE' })
 }
 
-export async function getSale(id: number): Promise<SaleDto> {
-  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`)
->>>>>>> c5092a1 (admin users and price margin changes)
+export async function getSale(id: number, signal?: AbortSignal): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`, { signal })
   return response.data
 }
 

@@ -42,7 +42,6 @@ const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPag
 const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
 const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
 const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
-const AdminUsersPage = lazy(() => import('./components/admin/AdminUsersPage'))
 const BillingPage = lazy(() => import('./components/admin/BillingPage'))
 const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
 const UsersPage = lazy(() => import('./components/admin/UsersPage'))
@@ -636,7 +635,6 @@ function App() {
           }
         }}
       />
-  const adminUsersContent = <AdminUsersPage canManage={user?.role === 'admin'} />
   const billingContent = <BillingPage
     masters={inventory.masters}
     canApplyDiscount={can(user, 'billing', 'edit')}
@@ -675,7 +673,6 @@ function App() {
           billing: billingContent,
           sales: salesHistoryContent,
           masters: adminMastersContent,
-          users: adminUsersContent,
           users: <UsersPage currentUser={user} />,
           roles: <RolesPage currentUser={user} />,
         }}

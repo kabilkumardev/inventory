@@ -1,20 +1,6 @@
 import { Link, NavLink } from 'react-router-dom'
 import type { ApiUser } from '../services/inventoryApi'
-<<<<<<< HEAD
-
-const navigation: Array<{ path: string; label: string; roles: ApiUser['role'][] }> = [
-  { path: 'dashboard', label: 'Dashboard', roles: ['admin'] },
-  { path: 'products', label: 'Product Management', roles: ['admin', 'manager'] },
-  { path: 'inventory', label: 'Inventory', roles: ['admin', 'manager', 'sales'] },
-  { path: 'scan', label: 'Barcode Scan', roles: ['admin', 'manager', 'sales'] },
-  { path: 'billing', label: 'Billing / POS', roles: ['admin', 'manager', 'sales'] },
-  { path: 'sales', label: 'Sales History', roles: ['admin', 'manager', 'sales'] },
-  { path: 'masters', label: 'Masters / Settings', roles: ['admin', 'manager'] },
-  { path: 'users', label: 'Users', roles: ['admin'] },
-]
-=======
 import { ADMIN_PAGES, can } from '../types/permissions'
->>>>>>> c5092a1 (admin users and price margin changes)
 
 interface AdminSidebarProps {
   user: ApiUser | null

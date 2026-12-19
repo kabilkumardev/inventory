@@ -34,15 +34,9 @@ export default function AdminProductsPage({
 
   return (
     <div className="card"><div className="toolbar">
-<<<<<<< HEAD
-      <input placeholder="Search name, brand, sub category or barcode…" value={query} onChange={(event) => { setPage(1); onQueryChange(event.target.value) }} />
-      <select value={type} onChange={(event) => { setPage(1); onTypeChange(event.target.value) }}>{['All', ...types].map((item) => <option key={item}>{item}</option>)}</select>
-      {canManage ? <button className="btn primary" onClick={onAdd}>+ Add product</button> : null}
-=======
       <input placeholder="Search name, brand, sub category or barcode…" value={query} onChange={(event) => onQueryChange(event.target.value)} />
       <select value={type} onChange={(event) => onTypeChange(event.target.value)}>{['All', ...types].map((item) => <option key={item}>{item}</option>)}</select>
       {canCreate ? <button className="btn primary" onClick={onAdd}>+ Add product</button> : null}
->>>>>>> c5092a1 (admin users and price margin changes)
     </div>
       <div className="table-wrap"><table><thead><tr><th>Product</th><th>Type</th><th>Brand</th><th>Sizes</th><th>Variants</th><th className="num">Price</th><th className="num">Stock</th><th /></tr></thead><tbody>
         {pagedProducts.length ? pagedProducts.map((product) => <tr key={product.id}>

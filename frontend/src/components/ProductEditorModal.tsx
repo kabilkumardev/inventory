@@ -1,12 +1,9 @@
 import { useState, type FocusEvent, type FormEvent } from 'react'
 import type { Masters, Product, Variant } from '../types/inventory'
 import type { ProductDraft } from '../types/productDraft'
-<<<<<<< HEAD
 import Modal from './shared/Modal'
 import Button from './shared/Button'
-=======
 import NumberInput from './NumberInput'
->>>>>>> c5092a1 (admin users and price margin changes)
 
 interface ProductEditorModalProps {
   product: Product | null
@@ -111,15 +108,10 @@ export default function ProductEditorModal({ product, masters, onClose, onSave }
             <label>Product brand<select value={draft.brand} onChange={(event) => update('brand', event.target.value)}>{masters.brands.map((brand) => <option key={brand}>{brand}</option>)}</select></label>
             <label>Sub category<select value={draft.sub} onChange={(event) => update('sub', event.target.value)}>{subcategories.map((sub) => <option key={sub}>{sub}</option>)}</select></label>
             <label>Size system<select value={draft.sizeSystem} onChange={(event) => changeSizeSystem(event.target.value)}>{Object.keys(masters.sizeSystems).map((system) => <option key={system}>{system}</option>)}</select></label>
-<<<<<<< HEAD
-            <label>Price (₹)<input type="number" min="0.01" step="0.01" value={draft.price} onChange={(event) => update('price', Number(event.target.value))} required /></label>
-            <label>Low-stock alert at (units)<input type="number" min="0" step="1" value={draft.lowAt} onChange={(event) => update('lowAt', Number(event.target.value))} /></label>
-=======
             <label title="What you pay the wholesale dealer for one unit">Cost price (₹)<input type="number" min="0" step="0.01" value={costPrice || ''} placeholder="0" onFocus={selectAll} onChange={(event) => update('costPrice', Number(event.target.value))} /></label>
             <label title="What the customer pays for one unit">Selling price (₹)<input type="number" min="0" step="0.01" value={draft.price || ''} placeholder="0" onFocus={selectAll} onChange={(event) => update('price', Number(event.target.value))} required /></label>
             <label>Profit per unit<input readOnly tabIndex={-1} value={`${formatRupees(profit)}  (${marginPercent.toFixed(1)}% margin)`} className={profit < 0 ? 'neg' : 'pos'} aria-live="polite" /></label>
             <label>Low-stock alert at (units)<NumberInput value={draft.lowAt} onChange={(value) => update('lowAt', value)} /></label>
->>>>>>> c5092a1 (admin users and price margin changes)
             <label className="span-all">Description<textarea rows={2} value={draft.desc} onChange={(event) => update('desc', event.target.value)} /></label>
           </div>
           <h3 className="sect">Variants <span className="muted small">— each size / colour / material gets its own unique barcode</span></h3>
@@ -128,13 +120,8 @@ export default function ProductEditorModal({ product, masters, onClose, onSave }
               <td><select value={variant.size} onChange={(event) => updateVariant(index, 'size', event.target.value)}>{sizeOptions.map((size) => <option key={size}>{size}</option>)}</select></td>
               <td><select value={variant.color} onChange={(event) => updateVariant(index, 'color', event.target.value)}>{masters.colors.map((color) => <option key={color}>{color}</option>)}</select></td>
               <td><select value={variant.material} onChange={(event) => updateVariant(index, 'material', event.target.value)}>{masters.materials.map((material) => <option key={material}>{material}</option>)}</select></td>
-<<<<<<< HEAD
-              <td><input type="number" min="0" step="1" value={variant.stock} onChange={(event) => updateVariant(index, 'stock', Math.max(0, Number(event.target.value)))} /></td>
-              <td><input value={variant.barcode} onChange={(event) => updateVariant(index, 'barcode', event.target.value)} maxLength={60} placeholder="Auto-generate" /></td>
-=======
               <td><NumberInput value={variant.stock} aria-label="Stock" onChange={(value) => updateVariant(index, 'stock', value)} /></td>
               <td><input value={variant.barcode} onChange={(event) => updateVariant(index, 'barcode', event.target.value)} placeholder="Auto-generate" /></td>
->>>>>>> c5092a1 (admin users and price margin changes)
               <td><button type="button" className="btn icon danger" onClick={() => setDraft((current) => ({ ...current, variants: current.variants.filter((_, variantIndex) => variantIndex !== index) }))} title="Remove variant">✕</button></td>
             </tr>)}</tbody>
           </table></div>

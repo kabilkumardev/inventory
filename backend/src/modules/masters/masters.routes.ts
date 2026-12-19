@@ -147,7 +147,7 @@ router.get('/barcode-label/settings', async (_req, res) => {
 
 /** PATCH /masters/barcode-label/settings */
 router.patch('/barcode-label/settings',
-  requireRole('admin', 'manager'),
+  requirePermission('masters', 'edit'),
   async (req, res) => {
     const body = z.object({
       widthMm: z.coerce.number().int().min(20).max(300),

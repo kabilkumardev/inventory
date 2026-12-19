@@ -14,8 +14,7 @@ interface AdminMastersPageProps {
   onSaveLabelSettings: (widthMm: number, heightMm: number) => Promise<void>
 }
 
-<<<<<<< HEAD
-export default function AdminMastersPage({ masters, canManage, inputs, onInputChange, onSubmit, onRemove, onSaveLabelSettings }: AdminMastersPageProps) {
+export default function AdminMastersPage({ masters, canCreate, canEdit, inputs, onInputChange, onSubmit, onRemove, onSaveLabelSettings }: AdminMastersPageProps) {
   const [labelWidth, setLabelWidth] = useState(masters.barcodeLabel.widthMm)
   const [labelHeight, setLabelHeight] = useState(masters.barcodeLabel.heightMm)
   const [labelError, setLabelError] = useState('')
@@ -25,9 +24,6 @@ export default function AdminMastersPage({ masters, canManage, inputs, onInputCh
     setLabelHeight(masters.barcodeLabel.heightMm)
   }, [masters.barcodeLabel.widthMm, masters.barcodeLabel.heightMm])
 
-=======
-export default function AdminMastersPage({ masters, canCreate, canEdit, inputs, onInputChange, onSubmit, onRemove }: AdminMastersPageProps) {
->>>>>>> c5092a1 (admin users and price margin changes)
   const masterBox = (title: string, key: string, list: string[]) => <div className="card" key={key}><h3>{title}</h3><div className="chips">
     {list.length ? list.map((value, index) => <span className="tag" key={`${value}-${index}`}>{key === 'colors' ? <span className="dot" style={{ background: masters.colorHex?.[value] || colorFor(value) }} /> : null}{value}
       {canEdit ? <button aria-label={`Remove ${value}`} onClick={() => onRemove(key, value)}>×</button> : null}</span>) : <span className="muted small">None yet</span>}
@@ -39,7 +35,7 @@ export default function AdminMastersPage({ masters, canCreate, canEdit, inputs, 
     <button className="btn sm">Add</button></form> : null}</div>
 
   return <>
-    {canManage ? <div className="card barcode-label-master">
+    {canEdit ? <div className="card barcode-label-master">
       <h3>Barcode label size</h3>
       <p className="muted small">LP46 Lite custom PDF and print size</p>
       <form onSubmit={(event) => {

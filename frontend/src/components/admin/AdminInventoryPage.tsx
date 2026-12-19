@@ -56,15 +56,9 @@ export default function AdminInventoryPage({
       })}</div>
       <div className="grid-main">
         <div className="card"><div className="toolbar">
-<<<<<<< HEAD
-          <input placeholder="Search product, variant or barcode…" value={inventoryQuery} onChange={(event) => { setPage(1); onQueryChange(event.target.value) }} />
-          <select value={inventoryFilter} onChange={(event) => { setPage(1); onFilterChange(event.target.value) }}><option value="all">All stock</option><option value="low">Low stock only</option><option value="out">Out of stock</option></select>
-          {canManage ? <label className="inline">“−” records as <select value={decreaseReason} onChange={(event) => onDecreaseReasonChange(event.target.value as StockMove['reason'])}><option>Sale</option><option>Damaged</option><option>Adjustment</option></select></label> : null}
-=======
           <input placeholder="Search product, variant or barcode…" value={inventoryQuery} onChange={(event) => onQueryChange(event.target.value)} />
           <select value={inventoryFilter} onChange={(event) => onFilterChange(event.target.value)}><option value="all">All stock</option><option value="low">Low stock only</option><option value="out">Out of stock</option></select>
           {canAdjust ? <label className="inline">“−” records as <select value={decreaseReason} onChange={(event) => onDecreaseReasonChange(event.target.value as StockMove['reason'])}><option>Sale</option><option>Damaged</option><option>Adjustment</option></select></label> : null}
->>>>>>> c5092a1 (admin users and price margin changes)
         </div>
           <div className="table-wrap"><table><thead><tr><th>Product</th><th>Variant</th><th>Barcode</th><th className="num">Sold</th><th>Stock</th><th>Status</th></tr></thead><tbody>
             {pagedRows.length ? pagedRows.map(({ product, variant }) => <tr key={variant.id}>
