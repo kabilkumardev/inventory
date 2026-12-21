@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { ModelStatic } from 'sequelize';
 import { z, ZodTypeAny } from 'zod';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, requirePermission } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { Brand, Category, Color, Material, Product, Size, SizeSystem, SubCategory } from '../../models';
+import { Brand, Category, Color, Material, Product, Setting, Size, SizeSystem, SubCategory } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 
 /**
@@ -104,7 +104,7 @@ async function assertUniqueName(k: Kind, body: { name?: string }, ownId?: number
 
 /** GET /masters */
 router.get('/', async (_req, res) => {
-  const [categories, brands, sizeSystems, colors, materials] = await Promise.all([
+  const [categories, brands, sizeSystems, colors, materials, settings] = await Promise.all([
     Category.findAll({
       include: [{ model: SubCategory, as: 'subCategories', separate: true, order }],
       order,
@@ -113,9 +113,54 @@ router.get('/', async (_req, res) => {
     SizeSystem.findAll({ include: [{ model: Size, as: 'sizes', separate: true, order }], order }),
     Color.findAll({ order }),
     Material.findAll({ order }),
+    Setting.findAll({ where: { key: ['barcode_label_width_mm', 'barcode_label_height_mm'] } }),
   ]);
-  res.json({ data: { categories, brands, sizeSystems, colors, materials } });
+  const settingValues = Object.fromEntries(settings.map((item) => [item.key, item.value]));
+  res.json({
+    data: {
+      categories,
+      brands,
+      sizeSystems,
+      colors,
+      materials,
+      barcodeLabel: {
+        widthMm: Number(settingValues.barcode_label_width_mm || 100),
+        heightMm: Number(settingValues.barcode_label_height_mm || 150),
+      },
+    },
+  });
 });
+
+/** GET /masters/barcode-label/settings */
+router.get('/barcode-label/settings', async (_req, res) => {
+  const rows = await Setting.findAll({
+    where: { key: ['barcode_label_width_mm', 'barcode_label_height_mm'] },
+  });
+  const values = Object.fromEntries(rows.map((item) => [item.key, item.value]));
+  res.json({
+    data: {
+      widthMm: Number(values.barcode_label_width_mm || 100),
+      heightMm: Number(values.barcode_label_height_mm || 150),
+    },
+  });
+});
+
+/** PATCH /masters/barcode-label/settings */
+router.patch('/barcode-label/settings',
+  requirePermission('masters', 'edit'),
+  async (req, res) => {
+    const body = z.object({
+      widthMm: z.coerce.number().int().min(20).max(300),
+      heightMm: z.coerce.number().int().min(20).max(300),
+    }).parse(req.body);
+
+    await Promise.all([
+      Setting.upsert({ key: 'barcode_label_width_mm', value: String(body.widthMm) }),
+      Setting.upsert({ key: 'barcode_label_height_mm', value: String(body.heightMm) }),
+    ]);
+    res.json({ data: body });
+  },
+);
 
 /** GET /masters/:kind?categoryId=&sizeSystemId=&active=true */
 router.get('/:kind', async (req, res) => {
@@ -127,7 +172,7 @@ router.get('/:kind', async (req, res) => {
 });
 
 /** POST /masters/:kind */
-router.post('/:kind', requireRole('admin', 'manager'), async (req, res) => {
+router.post('/:kind', requirePermission('masters', 'create'), async (req, res) => {
   const k = kindOf(String(req.params.kind));
   const body = k.create.parse(req.body);
   await assertUniqueName(k, body);
@@ -138,7 +183,7 @@ router.post('/:kind', requireRole('admin', 'manager'), async (req, res) => {
 /** PATCH /masters/:kind/:id */
 router.patch(
   '/:kind/:id',
-  requireRole('admin', 'manager'),
+  requirePermission('masters', 'edit'),
   validate({ params: idParams }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;
@@ -155,7 +200,7 @@ router.patch(
 /** DELETE /masters/:kind/:id */
 router.delete(
   '/:kind/:id',
-  requireRole('admin', 'manager'),
+  requirePermission('masters', 'edit'),
   validate({ params: idParams }),
   async (req, res) => {
     const { id } = res.locals.params as z.infer<typeof idParams>;

@@ -24,6 +24,8 @@ export default function useInventory(enabled: boolean) {
   }, [enabled])
 
   useEffect(() => {
+    // Session changes start the inventory request and its loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (enabled) void refresh()
     else {
       setInventory(emptyInventory())

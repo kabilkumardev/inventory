@@ -1,6 +1,7 @@
 import type { Product } from '../types/inventory'
 import { colorFor } from '../data/seedData'
 import ProductIllustration from './ProductIllustration'
+import { memo } from 'react'
 
 const money = (amount: number) => `₹${Number(amount || 0).toLocaleString('en-IN')}`
 
@@ -9,7 +10,7 @@ interface ProductCardProps {
   onOpen: (product: Product) => void
 }
 
-export default function ProductCard({ product, onOpen }: ProductCardProps) {
+function ProductCard({ product, onOpen }: ProductCardProps) {
   const stock = product.storeTotalStock ?? product.variants.reduce((total, variant) => total + variant.stock, 0)
   const imageVariant = product.variants.find((variant) => variant.stock > 0) || product.variants[0]
   const colors = product.storeColors ?? [...new Set(product.variants.map((variant) => variant.color))]
@@ -35,3 +36,5 @@ export default function ProductCard({ product, onOpen }: ProductCardProps) {
     </button>
   )
 }
+
+export default memo(ProductCard)

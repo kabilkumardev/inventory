@@ -52,7 +52,8 @@ The `/store/*` and `/health` endpoints do not need a token.
 | Action                                                              | admin | manager | sales |
 | ------------------------------------------------------------------- | :---: | :-----: | :---: |
 | View products, inventory, dashboard, masters                        |  ✅   |   ✅    |  ✅   |
-| Record a **sale** (scan in `sale` mode, adjust with `reason: sale`) |  ✅   |   ✅    |  ✅   |
+| Complete POS sales and view sales history                          |  ✅   |   ✅   |  ✅   |
+| Apply line discounts in POS                                        |  ✅   |   ❌   |  ❌   |
 | Barcode **lookup**                                                  |  ✅   |   ✅    |  ✅   |
 | Stock in, damaged, return, adjustment, set stock                    |  ✅   |   ✅    |  ❌   |
 | Create, edit or delete products and masters                         |  ✅   |   ✅    |  ❌   |
@@ -102,6 +103,9 @@ categories (product type) ──< sub_categories
               └──< product_variants >── sizes / colors / materials
                          │  (one barcode + stock each)
                          └──< stock_movements >── users
+sales ──< sale_items >── product_variants
+  ├──< sale_payments
+  └── users (cashier)
 ```
 
 | Table                           | What it stores                                                                                                            |
@@ -114,9 +118,12 @@ categories (product type) ──< sub_categories
 | `product_variants`              | One row per size + colour + material, with its own **barcode**, prices, `stock_qty`, `sold_qty` and `low_stock_threshold` |
 | `stock_movements`               | Every stock change: reason, +/- quantity, stock before and after, price at that time, and the user who made it            |
 | `sequences`                     | Counter for auto-generated barcodes (`JK10000001`, `JK10000002`, …)                                                       |
+| `sales`                          | Completed invoices, customer/store receipt snapshots, totals, cashier, and an idempotency key                              |
+| `sale_items`                     | Product/variant snapshots, quantity, line discount, inclusive GST breakdown, and final line total                          |
+| `sale_payments`                  | Cash, UPI, card, or split tender rows and cashier confirmation                                                              |
 
 **Movement reasons:** `opening` (stock entered when a variant is created), `stock_in`, `sale`, `return`, `damaged`, `adjustment`.
-Revenue and units sold are calculated from `sale` and `return` movements, so changing a price later does not change past revenue.
+POS amounts use the variant selling price and product GST rate from the database. GST is calculated as included in the listed price (not added on top). A customer table is not duplicated; customer details are saved as invoice snapshots. Invoice, items, payments, stock changes, and stock movements are written in one transaction.
 
 ---
 
@@ -147,7 +154,7 @@ Revenue and units sold are calculated from `sale` and `return` movements, so cha
 
 |     | Method | Path                       | Purpose                                                                                                                        |
 | --- | ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 🔑  | GET    | `/products`                | List products. `?q=` searches name, brand, sub category and barcode. Filters: `?categoryId=`, `?brandId=`, `?page=`, `?limit=` |
+| 🔑  | GET    | `/products`                | List products. `?q=` searches name, brand, sub category, SKU and barcode. Filters: `?categoryId=`, `?brandId=`, `?page=`, `?limit=` |
 | 🔑  | GET    | `/products/{id}`           | Get one product with its variants and totals (`price`, `totalStock`, `totalSold`)                                              |
 | 🔑  | GET    | `/products/barcode/{code}` | Find a variant and its product by barcode                                                                                      |
 | 🔑  | GET    | `/products/{id}/labels`    | Data for printing barcode labels                                                                                               |
@@ -169,7 +176,7 @@ Rules for creating and updating products:
 
 |        | Method | Path                             | Purpose                                                                                           |
 | ------ | ------ | -------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 🔑     | GET    | `/inventory`                     | One row per variant. Filters: `?categoryId=`, `?status=all\|low\|out`, `?q=`, `?page=`, `?limit=` |
+| 🔑     | GET    | `/inventory`                     | One row per variant. Filters: `?categoryId=`, `?status=all\|low\|out`, `?q=` (includes SKU), `?page=`, `?limit=` |
 | 🔑     | GET    | `/inventory/summary`             | Tiles per product type. The first row is "All"                                                    |
 | 🔑     | GET    | `/inventory/low-stock?limit=8`   | Low-stock list, lowest stock first                                                                |
 | 🔑     | GET    | `/inventory/top-selling?limit=6` | Best-selling products                                                                             |
@@ -179,6 +186,29 @@ Rules for creating and updating products:
 | 🔑 / 🛡 | POST   | `/inventory/scan`                | Barcode scan: `{ barcode, mode: in\|sale\|lookup, qty }`                                          |
 
 Stock can never go below 0. Trying returns **409** `Not enough stock: only N left`.
+
+### Billing / POS
+
+|     | Method | Path            | Purpose                                                                                                                   |
+| --- | ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 🔑  | POST   | `/billing`      | Complete and save a sale; server validates current price/stock, calculates inclusive GST, and updates stock atomically    |
+| 🔑  | GET    | `/billing`      | Search invoices by invoice number/customer/mobile and filter by `?from=&to=&page=&limit=`                                |
+| 🔑  | GET    | `/billing/{id}` | Fetch invoice, item and payment snapshots for printing                                                                    |
+
+`POST /billing` accepts up to three distinct payment methods (`cash`, `upi`, `card`); UPI/card entries must be confirmed by the cashier (there is no payment gateway). Only admins can submit non-zero per-item discounts. A client-generated UUID `requestId` prevents duplicate invoices: reuse it only when retrying the exact same sale. An identical retry returns the saved invoice.
+
+Example request (amounts in `amountCents` are paise):
+
+```json
+{
+  "requestId": "f29d62d0-f0e6-40ba-9fc9-d2dd2e45a093",
+  "customerName": "Walk-in customer",
+  "items": [{ "barcode": "JK10000001", "quantity": 2, "discountPercent": 0 }],
+  "payments": [{ "method": "cash", "amountCents": 199800, "confirmed": true }]
+}
+```
+
+The invoice response includes a unique `invoiceNumber`, product/variant snapshots, GST and discount values, payment rows, amount received, and change due. Receipt address and phone are provided by the POS and stored with each invoice; no business contact details are pre-filled.
 
 ### Dashboard
 
@@ -210,6 +240,8 @@ Only products that are active and have `showInStore = true` appear. Cost price i
 | **Barcode labels**         | `GET /products/{id}/labels`, then render each barcode as CODE128 (for example with JsBarcode)                                                                                                                                                        |
 | **Inventory**              | `GET /inventory/summary` (tiles), `GET /inventory?categoryId=&status=&q=` (table), `GET /inventory/low-stock`, `GET /inventory/top-selling`. − / + buttons call `POST /inventory/adjust`; typing a number calls `PUT /inventory/variants/{id}/stock` |
 | **Barcode scan**           | `POST /inventory/scan` for each scan. Show `before → after` from the response. A 404 means an unknown barcode; a 409 means not enough stock                                                                                                          |
+| **Billing / POS**          | Search with `GET /products?q=`, use `GET /products/barcode/{code}` for scans, then `POST /billing`; invoices are printable and downloadable as PDF                                         |
+| **Sales history**          | `GET /billing?q=&from=&to=` and `GET /billing/{id}` for receipt reprints                                                                                                              |
 | **Masters / Settings**     | `GET /masters`, `POST /masters/{kind}`, `DELETE /masters/{kind}/{id}`                                                                                                                                                                                |
 | **Store home**             | `GET /store/categories`, `GET /store/brands`, `GET /store/products?...`                                                                                                                                                                              |
 | **Store product page**     | `GET /store/products/{id}`                                                                                                                                                                                                                           |

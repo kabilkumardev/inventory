@@ -96,6 +96,7 @@ export function createSeedData(): InventoryData {
     },
     colors: Object.keys(colorHex),
     materials: ['Cotton', 'Silk', 'Nylon', 'Linen', 'Denim', 'Polyester', 'Georgette'],
+    barcodeLabel: { widthMm: 100, heightMm: 150 },
   }
   const allVariants = sampleProducts.flatMap((item) => item.variants.map((variant) => ({ item, variant })))
   const moves: InventoryData['moves'] = []

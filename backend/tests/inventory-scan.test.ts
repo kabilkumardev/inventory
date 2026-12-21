@@ -7,6 +7,10 @@ import {
   type ScanVariant,
 } from '../src/modules/inventory/scan.service';
 
+const adminModes = { lookup: true, out: true, in: true };
+/** Default Sales role: Barcode Scan › View + Create, no Edit (Stock In) */
+const salesModes = { lookup: true, out: true, in: false };
+
 function createRepository(initialStock: number) {
   const variant: ScanVariant = {
     id: 8,
@@ -45,7 +49,7 @@ test('stock-in scans add quantity and record a movement', async () => {
   const state = createRepository(4);
   const result = await executeBarcodeScan(
     { barcode: 'JK10000001', mode: 'in', qty: 3 },
-    { userId: 2, role: 'admin' },
+    { userId: 2, allowedModes: adminModes },
     state.repository,
   );
 
@@ -60,7 +64,7 @@ test('stock-out scans decrease stock and increment sold quantity', async () => {
   const state = createRepository(5);
   const result = await executeBarcodeScan(
     { barcode: 'JK10000001', mode: 'out', qty: 2 },
-    { userId: 3, role: 'sales' },
+    { userId: 3, allowedModes: salesModes },
     state.repository,
   );
 
@@ -73,7 +77,7 @@ test('lookup returns product details without changing stock', async () => {
   const state = createRepository(6);
   const result = await executeBarcodeScan(
     { barcode: 'JK10000001', mode: 'lookup', qty: 1 },
-    { userId: 4, role: 'sales' },
+    { userId: 4, allowedModes: salesModes },
     state.repository,
   );
 
@@ -88,7 +92,7 @@ test('unknown barcodes return 404', async () => {
   await assert.rejects(
     executeBarcodeScan(
       { barcode: 'UNKNOWN', mode: 'lookup', qty: 1 },
-      { userId: 4, role: 'sales' },
+      { userId: 4, allowedModes: salesModes },
       state.repository,
     ),
     (error: unknown) => error instanceof ApiError && error.status === 404,
@@ -101,11 +105,25 @@ test('stock-out with insufficient stock returns a clear 400 error', async () => 
   await assert.rejects(
     executeBarcodeScan(
       { barcode: 'JK10000001', mode: 'out', qty: 2 },
-      { userId: 3, role: 'sales' },
+      { userId: 3, allowedModes: salesModes },
       state.repository,
     ),
     (error: unknown) => error instanceof ApiError
       && error.status === 400
       && error.message === 'Insufficient stock',
   );
+});
+
+test('stock-in scans are refused without Barcode Scan › Edit', async () => {
+  const state = createRepository(4);
+
+  await assert.rejects(
+    executeBarcodeScan(
+      { barcode: 'JK10000001', mode: 'in', qty: 1 },
+      { userId: 3, allowedModes: salesModes },
+      state.repository,
+    ),
+    (error: unknown) => error instanceof ApiError && error.status === 403,
+  );
+  assert.equal(state.movements.length, 0);
 });

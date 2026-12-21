@@ -1,5 +1,6 @@
 import type { InventoryData, Masters, Mode, Product, ScanResult, StockMove, Variant } from '../types/inventory'
 import { apiRequest } from './api'
+import type { ModuleInfo, PermissionMap, RoleRef, SessionUser } from '../types/permissions'
 
 interface Envelope<T> {
   data: T
@@ -7,6 +8,46 @@ interface Envelope<T> {
 
 interface Page<T> extends Envelope<T[]> {
   meta: { page: number; limit: number; total: number }
+}
+
+export type SalePaymentMethod = 'cash' | 'upi' | 'card'
+
+export interface SaleDto {
+  id: number
+  invoiceNumber: string
+  paymentStatus: 'paid'
+  customerName: string | null
+  customerPhone: string | null
+  storeAddress: string | null
+  storePhone: string | null
+  subtotal: string
+  discountTotal: string
+  gstTotal: string
+  grandTotal: string
+  amountReceived: string
+  changeDue: string
+  createdAt: string
+  items?: Array<{
+    id: number
+    productName: string
+    sku: string
+    barcode: string
+    variantLabel: string
+    unitPrice: string
+    quantity: number
+    discountPercent: string
+    discountAmount: string
+    gstPercent: string
+    taxableAmount: string
+    gstAmount: string
+    lineTotal: string
+  }>
+  payments?: Array<{
+    id: number
+    method: SalePaymentMethod
+    amount: string
+    confirmed: boolean
+  }>
 }
 
 interface RefDto {
@@ -30,6 +71,7 @@ export interface MastersDto {
   sizeSystems: SizeSystemDto[]
   colors: Array<RefDto & { hexCode: string | null }>
   materials: RefDto[]
+  barcodeLabel: { widthMm: number; heightMm: number }
 }
 
 interface VariantDto {
@@ -40,6 +82,7 @@ interface VariantDto {
   sizeId: number | null
   colorId: number | null
   materialId: number | null
+  costPrice?: string | number
   mrp: string | number
   sellingPrice: string | number
   stockQty: number
@@ -120,12 +163,8 @@ interface TopSellingDto {
 
 type MasterEnvelope = Envelope<MastersDto>
 
-export interface ApiUser {
-  id: number
-  name: string
-  email: string
-  role: 'admin' | 'manager' | 'sales'
-}
+/** The signed-in user, with their role and privileges */
+export type ApiUser = SessionUser
 
 export interface DashboardDto {
   tiles: {
@@ -202,6 +241,7 @@ const emptyMasters = (): Masters => ({
   colors: [],
   colorHex: {},
   materials: [],
+  barcodeLabel: { widthMm: 100, heightMm: 150 },
   ids: {
     categories: {},
     brands: {},
@@ -248,6 +288,7 @@ export function mapMasters(dto: MastersDto): Masters {
     colors: dto.colors.filter((item) => item.isActive !== false).map((item) => item.name),
     colorHex: Object.fromEntries(dto.colors.map((item) => [item.name, item.hexCode])),
     materials: dto.materials.filter((item) => item.isActive !== false).map((item) => item.name),
+    barcodeLabel: dto.barcodeLabel || { widthMm: 100, heightMm: 150 },
     ids,
   }
 }
@@ -264,7 +305,9 @@ function mapVariant(dto: VariantDto): Variant {
     materialId: dto.materialId,
     stock: dto.stockQty,
     sold: dto.soldQty,
+    sku: dto.sku,
     barcode: dto.barcode,
+    costPrice: Number(dto.costPrice ?? 0),
     mrp: Number(dto.mrp),
     sellingPrice: Number(dto.sellingPrice),
     lowStockThreshold: dto.lowStockThreshold,
@@ -290,14 +333,153 @@ function mapProductBase(dto: ProductBaseDto): Omit<Product, 'variants' | 'price'
   }
 }
 
+export async function searchPosProducts(input: {
+  q?: string
+  categoryId?: number
+  brandId?: number
+  signal?: AbortSignal
+}): Promise<Product[]> {
+  const query = new URLSearchParams({ page: '1', limit: '100' })
+  if (input.q) query.set('q', input.q)
+  if (input.categoryId) query.set('categoryId', String(input.categoryId))
+  if (input.brandId) query.set('brandId', String(input.brandId))
+  const response = await apiRequest<Page<ProductDto>>(`/products?${query}`, { signal: input.signal })
+  return response.data.map(mapProduct)
+}
+
+export async function lookupPosBarcode(barcode: string): Promise<{ product: Product; variant: Variant }> {
+  const response = await apiRequest<Envelope<VariantDto>>(`/products/barcode/${encodeURIComponent(barcode)}`)
+  const dto = response.data
+  if (!dto.product) throw new Error('The barcode response did not include product details.')
+  return { product: mapProduct({ ...dto.product, variants: [dto], price: Number(dto.sellingPrice), totalStock: dto.stockQty, totalSold: dto.soldQty }), variant: mapVariant(dto) }
+}
+
+export interface CreateSaleInput {
+  requestId: string
+  customerName?: string
+  customerPhone?: string
+  storeAddress?: string
+  storePhone?: string
+  items: Array<{ barcode: string; quantity: number; discountPercent: number }>
+  payments: Array<{ method: SalePaymentMethod; amountCents: number; confirmed: boolean }>
+}
+
+export async function createSale(input: CreateSaleInput): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>('/billing', { method: 'POST', body: input })
+  return response.data
+}
+
+export async function listSales(input: {
+  q?: string
+  from?: string
+  to?: string
+  page?: number
+  limit?: number
+  signal?: AbortSignal
+}): Promise<{ data: SaleDto[]; meta: { page: number; limit: number; total: number } }> {
+  const query = new URLSearchParams({ page: String(input.page || 1), limit: String(input.limit || 20) })
+  if (input.q) query.set('q', input.q)
+  if (input.from) query.set('from', input.from)
+  if (input.to) query.set('to', input.to)
+  return apiRequest(`/billing?${query}`, { signal: input.signal })
+}
+
+export interface StaffUserDto {
+  id: number
+  name: string
+  email: string
+  phone: string | null
+  roleId: number
+  role: RoleRef | null
+  employeeCode: string | null
+  incentivePercent: string | number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface StaffUserInput {
+  name: string
+  email: string
+  phone: string
+  employeeCode: string
+  incentivePercent: number
+  roleId: number
+  isActive: boolean
+  /** Required when creating; blank keeps the current password when editing */
+  password: string
+}
+
+/** Staff accounts that can sign in to the admin panel. */
+export async function listUsers(input: {
+  q?: string
+  roleId?: number | ''
+  status?: 'active' | 'inactive' | ''
+  page?: number
+  limit?: number
+}): Promise<Page<StaffUserDto>> {
+  const query = new URLSearchParams({ page: String(input.page || 1), limit: String(input.limit || 20) })
+  if (input.q) query.set('q', input.q)
+  if (input.roleId) query.set('roleId', String(input.roleId))
+  if (input.status) query.set('status', input.status)
+  return apiRequest(`/users?${query}`)
+}
+
+export async function saveUser(id: number | null, input: StaffUserInput): Promise<StaffUserDto> {
+  const response = await apiRequest<Envelope<StaffUserDto>>(id ? `/users/${id}` : '/users', {
+    method: id ? 'PUT' : 'POST',
+    body: input,
+  })
+  return response.data
+}
+
+export interface RoleDto extends RoleRef {
+  description: string | null
+  permissions: PermissionMap
+  userCount: number
+}
+
+export interface RoleInput {
+  name: string
+  description: string
+  permissions: PermissionMap
+}
+
+/** All roles, plus the modules and privileges the role editor offers. */
+export async function listRoles(): Promise<{ roles: RoleDto[]; modules: ModuleInfo[] }> {
+  const response = await apiRequest<Envelope<RoleDto[]> & { meta: { modules: ModuleInfo[] } }>('/roles')
+  return { roles: response.data, modules: response.meta.modules }
+}
+
+export async function saveRole(id: number | null, input: RoleInput): Promise<RoleDto> {
+  const response = await apiRequest<Envelope<RoleDto>>(id ? `/roles/${id}` : '/roles', {
+    method: id ? 'PUT' : 'POST',
+    body: input,
+  })
+  return response.data
+}
+
+export async function deleteRole(id: number): Promise<void> {
+  await apiRequest<void>(`/roles/${id}`, { method: 'DELETE' })
+}
+
+export async function getSale(id: number, signal?: AbortSignal): Promise<SaleDto> {
+  const response = await apiRequest<Envelope<SaleDto>>(`/billing/${id}`, { signal })
+  return response.data
+}
+
 export function mapProduct(dto: ProductDto): Product {
   const variants = dto.variants.map(mapVariant)
   const price = Number(dto.price ?? variants[0]?.sellingPrice ?? 0)
   const lowAt = variants.length ? Math.min(...variants.map((variant) => variant.lowStockThreshold || 0)) : 5
+  // Highest variant cost, so the profit shown is never overstated
+  const costPrice = variants.length ? Math.max(...variants.map((variant) => variant.costPrice || 0)) : 0
   return {
     ...mapProductBase(dto),
     price,
     basePrice: price,
+    costPrice,
+    baseCostPrice: costPrice,
     lowAt,
     baseLowAt: lowAt,
     variants,
@@ -362,8 +544,8 @@ export async function loadAdminInventory(): Promise<InventoryData> {
   }
 }
 
-export async function getDashboard(days = 7): Promise<DashboardDto> {
-  const response = await apiRequest<Envelope<DashboardDto>>(`/dashboard?days=${days}`)
+export async function getDashboard(days = 7, signal?: AbortSignal): Promise<DashboardDto> {
+  const response = await apiRequest<Envelope<DashboardDto>>(`/dashboard?days=${days}`, { signal })
   return response.data
 }
 
@@ -428,6 +610,7 @@ export async function listStoreProducts(params: {
   brandId?: number
   q?: string
   sort?: 'featured' | 'popular' | 'price_asc' | 'price_desc' | 'newest'
+  signal?: AbortSignal
 }): Promise<Product[]> {
   const query = new URLSearchParams({ page: '1', limit: '60', sort: params.sort || 'featured' })
   if (params.categoryId) query.set('categoryId', String(params.categoryId))
@@ -436,7 +619,7 @@ export async function listStoreProducts(params: {
   const products: StoreCardDto[] = []
   for (let page = 1; ; page += 1) {
     query.set('page', String(page))
-    const response = await apiRequest<Page<StoreCardDto>>(`/store/products?${query}`, { authenticated: false })
+    const response = await apiRequest<Page<StoreCardDto>>(`/store/products?${query}`, { authenticated: false, signal: params.signal })
     products.push(...response.data)
     if (products.length >= response.meta.total) break
     if (!response.data.length) throw new Error('The store endpoint returned an incomplete paginated response.')
@@ -444,8 +627,8 @@ export async function listStoreProducts(params: {
   return products.map(mapStoreCard)
 }
 
-export async function getStoreProduct(id: string): Promise<Product> {
-  const response = await apiRequest<Envelope<StoreProductDto>>(`/store/products/${encodeURIComponent(id)}`, { authenticated: false })
+export async function getStoreProduct(id: string, signal?: AbortSignal): Promise<Product> {
+  const response = await apiRequest<Envelope<StoreProductDto>>(`/store/products/${encodeURIComponent(id)}`, { authenticated: false, signal })
   return mapStoreDetail(response.data)
 }
 
@@ -457,6 +640,7 @@ export async function saveProduct(product: Product, masters: Masters): Promise<P
   const sizeSystemId = ids?.sizeSystems[product.sizeSystem] || product.sizeSystemId || null
   if (!categoryId) throw new Error(`Unknown product type “${product.type}”; refresh Masters and try again.`)
   const priceChanged = product.basePrice !== undefined && product.basePrice !== product.price
+  const costChanged = product.baseCostPrice !== product.costPrice
   const lowStockThresholdChanged = product.baseLowAt !== undefined && product.baseLowAt !== product.lowAt
 
   const payload = {
@@ -476,6 +660,7 @@ export async function saveProduct(product: Product, masters: Masters): Promise<P
       colorId: (variant.color ? ids?.colors[variant.color] : null) ?? variant.colorId ?? null,
       materialId: (variant.material ? ids?.materials[variant.material] : null) ?? variant.materialId ?? null,
       barcode: variant.barcode.trim(),
+      costPrice: costChanged ? product.costPrice ?? 0 : variant.costPrice ?? product.costPrice ?? 0,
       mrp: priceChanged ? Math.max(variant.mrp ?? product.price, product.price) : variant.mrp ?? product.price,
       sellingPrice: priceChanged ? product.price : variant.sellingPrice ?? product.price,
       stockQty: variant.stock,
@@ -559,6 +744,14 @@ export async function createMaster(kind: string, name: string, masters: Masters,
 
 export async function deleteMaster(kind: string, id: number): Promise<void> {
   await apiRequest<void>(`/masters/${kind}/${id}`, { method: 'DELETE' })
+}
+
+export async function saveBarcodeLabelSettings(widthMm: number, heightMm: number): Promise<{ widthMm: number; heightMm: number }> {
+  const response = await apiRequest<Envelope<{ widthMm: number; heightMm: number }>>('/masters/barcode-label/settings', {
+    method: 'PATCH',
+    body: { widthMm, heightMm },
+  })
+  return response.data
 }
 
 export async function getProductLabels(id: number): Promise<BarcodeLabelDto[]> {

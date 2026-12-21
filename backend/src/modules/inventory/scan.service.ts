@@ -33,7 +33,8 @@ export interface ScanRepository {
 
 export interface ScanActor {
   userId: number;
-  role: string;
+  /** Lookup needs Barcode Scan › View, Sale / Stock Out › Create, Stock In › Edit */
+  allowedModes: Record<ScanMode, boolean>;
 }
 
 export async function executeBarcodeScan(
@@ -41,7 +42,7 @@ export async function executeBarcodeScan(
   actor: ScanActor,
   repository: ScanRepository,
 ) {
-  if (command.mode === 'in' && actor.role !== 'admin' && actor.role !== 'manager') {
+  if (!actor.allowedModes[command.mode]) {
     throw ApiError.forbidden();
   }
 

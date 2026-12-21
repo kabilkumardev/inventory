@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 interface StockCountInputProps {
   stock: number
@@ -7,8 +7,6 @@ interface StockCountInputProps {
 
 export default function StockCountInput({ stock, onCommit }: StockCountInputProps) {
   const [value, setValue] = useState(String(stock))
-
-  useEffect(() => setValue(String(stock)), [stock])
 
   const commit = () => {
     const normalized = String(Math.max(0, Number.parseInt(value, 10) || 0))

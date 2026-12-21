@@ -75,6 +75,7 @@ export const openApiSpec = {
       description:
         'Stock list, stock changes and barcode scanning. Every change is logged in stock movements.',
     },
+    { name: 'Billing', description: 'Point of sale, completed invoices, payments and sales history' },
     { name: 'Dashboard', description: 'Analytics for the admin dashboard' },
     { name: 'Store', description: 'Public customer store (no login)' },
     { name: 'System', description: 'Health check' },
@@ -149,7 +150,11 @@ export const openApiSpec = {
           name: str,
           email: str,
           phone: nullableStr,
-          role: { type: 'string', enum: ['admin', 'manager', 'sales'] },
+          roleId: int,
+          role: {
+            type: 'object',
+            properties: { id: int, name: str, isSystem: { type: 'boolean' } },
+          },
           employeeCode: nullableStr,
           incentivePercent: money,
           isActive: { type: 'boolean' },
@@ -491,6 +496,95 @@ export const openApiSpec = {
         properties: { id: int, name: str, unitsSold: int, revenue: { type: 'number' } },
       },
 
+      // ---------- Billing ----------
+      SaleItem: {
+        type: 'object',
+        properties: {
+          id: int,
+          variantId: nullableInt,
+          productName: str,
+          sku: str,
+          barcode: str,
+          variantLabel: str,
+          unitPrice: money,
+          quantity: int,
+          discountPercent: money,
+          discountAmount: money,
+          gstPercent: money,
+          taxableAmount: money,
+          gstAmount: money,
+          lineTotal: money,
+        },
+      },
+      SalePayment: {
+        type: 'object',
+        properties: {
+          id: int,
+          method: { type: 'string', enum: ['cash', 'upi', 'card'] },
+          amount: money,
+          confirmed: { type: 'boolean' },
+        },
+      },
+      Sale: {
+        type: 'object',
+        properties: {
+          id: int,
+          invoiceNumber: str,
+          paymentStatus: { type: 'string', enum: ['paid'] },
+          customerName: nullableStr,
+          customerPhone: nullableStr,
+          storeAddress: nullableStr,
+          storePhone: nullableStr,
+          subtotal: money,
+          discountTotal: money,
+          gstTotal: money,
+          grandTotal: money,
+          amountReceived: money,
+          changeDue: money,
+          createdAt: date,
+          items: { type: 'array', items: ref('SaleItem') },
+          payments: { type: 'array', items: ref('SalePayment') },
+        },
+      },
+      CreateSale: {
+        type: 'object',
+        required: ['requestId', 'items', 'payments'],
+        properties: {
+          requestId: { type: 'string', format: 'uuid', description: 'Idempotency key; reuse only for retries of the same sale' },
+          customerName: { type: 'string', maxLength: 120 },
+          customerPhone: { type: 'string', maxLength: 20 },
+          storeAddress: { type: 'string', maxLength: 255 },
+          storePhone: { type: 'string', maxLength: 20 },
+          items: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              required: ['barcode', 'quantity'],
+              properties: {
+                barcode: str,
+                quantity: { type: 'integer', minimum: 1, maximum: 1000 },
+                discountPercent: { type: 'number', minimum: 0, maximum: 100, default: 0, description: 'Admin only' },
+              },
+            },
+          },
+          payments: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 3,
+            items: {
+              type: 'object',
+              required: ['method', 'amountCents'],
+              properties: {
+                method: { type: 'string', enum: ['cash', 'upi', 'card'] },
+                amountCents: { type: 'integer', minimum: 1, description: 'Payment amount expressed in paise' },
+                confirmed: { type: 'boolean', description: 'Required for UPI / card' },
+              },
+            },
+          },
+        },
+      },
+
       // ---------- Dashboard ----------
       Dashboard: {
         type: 'object',
@@ -758,7 +852,7 @@ export const openApiSpec = {
         tags: ['Products'],
         summary: 'List products',
         parameters: [
-          q('q', str, 'Search name, brand, sub category or barcode'),
+          q('q', str, 'Search name, brand, sub category, SKU or barcode'),
           q('categoryId', int, 'Product type'),
           q('brandId', int, 'Brand'),
           p('Page'),
@@ -1003,6 +1097,47 @@ export const openApiSpec = {
           400: r('BadRequest'),
           422: r('ValidationFailed'),
         },
+      },
+    },
+
+    // ================= Billing =================
+    '/billing': {
+      post: {
+        tags: ['Billing'],
+        summary: 'Complete a POS sale',
+        description:
+          'Prices are treated as GST-inclusive. Products, current prices and stock are loaded from the database, and invoice + payment + stock movement changes commit atomically. Reuse `requestId` for safe retries. Line discounts are admin-only; UPI/card require cashier confirmation.',
+        requestBody: body(ref('CreateSale')),
+        responses: {
+          201: ok(data(ref('Sale')), 'Invoice created'),
+          200: ok(data(ref('Sale')), 'Idempotent retry; existing invoice returned'),
+          400: r('BadRequest'),
+          401: r('Unauthorized'),
+          403: r('Forbidden'),
+          404: r('NotFound'),
+          409: r('Conflict'),
+          422: r('ValidationFailed'),
+        },
+      },
+      get: {
+        tags: ['Billing'],
+        summary: 'Search sales history',
+        parameters: [
+          q('q', str, 'Search invoice number, customer name or mobile'),
+          q('from', { type: 'string', format: 'date' }, 'Include sales on or after this date'),
+          q('to', { type: 'string', format: 'date' }, 'Include sales on this date'),
+          p('Page'),
+          q('limit', { type: 'integer', minimum: 1, maximum: 100, default: 20 }, 'Page size'),
+        ],
+        responses: { 200: ok(paged(ref('Sale'))), 401: r('Unauthorized'), 422: r('ValidationFailed') },
+      },
+    },
+    '/billing/{id}': {
+      get: {
+        tags: ['Billing'],
+        summary: 'Get invoice details for printing',
+        parameters: [p('Id')],
+        responses: { 200: ok(data(ref('Sale'))), 401: r('Unauthorized'), 404: r('NotFound') },
       },
     },
 

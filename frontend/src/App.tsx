@@ -1,12 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import AppRouter from './routes/AppRouter'
 import type { StoreDetailSelection } from './components/store/StoreProductDetail'
 import useBarcodeScanner from './hooks/useBarcodeScanner'
 import useInventory from './hooks/useInventory'
+import useStorefront from './hooks/useStorefront'
 import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
+import { can, homePath } from './types/permissions'
 import { labelVariant } from './utils/inventory'
+import { requiredText, validDecimal, validInteger } from './utils/validation'
 import {
   ApiError,
   apiErrorMessage,
@@ -22,10 +25,7 @@ import {
   deleteProduct as deleteProductApi,
   getDashboard,
   getProductLabels,
-  getStoreProduct,
-  listStoreBrands,
-  listStoreCategories,
-  listStoreProducts,
+  saveBarcodeLabelSettings,
   saveProduct as saveProductApi,
   scanInventory,
   setInventoryStock,
@@ -42,6 +42,10 @@ const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPag
 const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
 const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
 const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
+const BillingPage = lazy(() => import('./components/admin/BillingPage'))
+const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
+const UsersPage = lazy(() => import('./components/admin/UsersPage'))
+const RolesPage = lazy(() => import('./components/admin/RolesPage'))
 const LoginPage = lazy(() => import('./components/LoginPage'))
 const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
 const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
@@ -82,6 +86,28 @@ function App() {
   const page = routeParts[0] || 'login'
   const adminPage = routeParts[1] || 'dashboard'
   const routeId = useMatch('/store/p/:productId')?.params.productId
+  const {
+    categories: storeCategories,
+    brands: storeBrands,
+    products: storeProducts,
+    product: storeProduct,
+    loading: storeLoading,
+    error: storeError,
+    detailLoading: storeDetailLoading,
+    detailError: storeDetailError,
+    category: storeCategory,
+    setCategory: setStoreCategory,
+    brand: storeBrand,
+    setBrand: setStoreBrand,
+    query: storeQuery,
+    setQuery: setStoreQuery,
+    sort: storeSort,
+    setSort: setStoreSort,
+  } = useStorefront({
+    isStorePage: page === 'store',
+    isProductPage: adminPage === 'p',
+    productId: routeId,
+  })
   const [session, setSession] = useState(() => Boolean(getAuthToken()))
   const [authLoading, setAuthLoading] = useState(() => Boolean(getAuthToken()))
   const [user, setUser] = useState<ApiUser | null>(null)
@@ -95,14 +121,6 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [dashboard, setDashboard] = useState<DashboardDto | null>(null)
   const [dashboardError, setDashboardError] = useState('')
-  const [storeCategories, setStoreCategories] = useState<Array<{ id: number; name: string; productCount: number }>>([])
-  const [storeBrands, setStoreBrands] = useState<Array<{ id: number; name: string }>>([])
-  const [storeProducts, setStoreProducts] = useState<Product[]>([])
-  const [storeProduct, setStoreProduct] = useState<Product | null>(null)
-  const [storeLoading, setStoreLoading] = useState(false)
-  const [storeError, setStoreError] = useState('')
-  const [storeDetailLoading, setStoreDetailLoading] = useState(false)
-  const [storeDetailError, setStoreDetailError] = useState('')
   const [productQuery, setProductQuery] = useState('')
   const [productType, setProductType] = useState('All')
   const [inventoryQuery, setInventoryQuery] = useState('')
@@ -117,15 +135,10 @@ function App() {
   const [scanLoading, setScanLoading] = useState(false)
   const [scanFlash, setScanFlash] = useState<'success' | 'error' | null>(null)
   const [scannerDetected, setScannerDetected] = useState(false)
-  const [storeCategory, setStoreCategory] = useState('All')
-  const [storeBrand, setStoreBrand] = useState('All')
-  const [storeQuery, setStoreQuery] = useState('')
-  const [storeSort, setStoreSort] = useState('featured')
   const [bag, setBag] = useState(0)
   const [selection, setSelection] = useState<Record<string, StoreDetailSelection>>({})
   const [quantity, setQuantity] = useState(1)
   const [masterInputs, setMasterInputs] = useState<Record<string, string>>({})
-  const [storeFiltersReady, setStoreFiltersReady] = useState(false)
   const scanModeRef = useRef(scanMode)
   const scanQtyRef = useRef(scanQty)
   const scanInputRef = useRef<HTMLInputElement>(null)
@@ -133,7 +146,17 @@ function App() {
   const scanSessionRef = useRef(0)
   const modalOpen = modal !== null
 
-  const canManage = user?.role === 'admin' || user?.role === 'manager'
+  const allowedScanModes: Mode[] = [
+    ...(can(user, 'scan', 'edit') ? ['in' as const] : []),
+    ...(can(user, 'scan', 'create') ? ['out' as const] : []),
+    ...(can(user, 'scan', 'view') ? ['lookup' as const] : []),
+  ]
+  const setAuthenticatedUser = useCallback((nextUser: ApiUser) => {
+    setUser(nextUser)
+    // Start on a scan mode and "−" reason the role is allowed to use
+    if (!can(nextUser, 'scan', 'edit')) setScanMode(can(nextUser, 'scan', 'create') ? 'out' : 'lookup')
+    if (!can(nextUser, 'inventory', 'edit')) setDecreaseReason('Sale')
+  }, [])
 
   useEffect(() => {
     const expireSession = () => {
@@ -158,7 +181,7 @@ function App() {
     if (!getAuthToken()) return
     let active = true
     apiRequest<{ user: ApiUser }>('/auth/me').then((response) => {
-      if (active) setUser(response.user)
+      if (active) setAuthenticatedUser(response.user)
     }).catch((error: unknown) => {
       if (!active) return
       if (error instanceof ApiError && error.status === 401) {
@@ -174,12 +197,13 @@ function App() {
       if (active) setAuthLoading(false)
     })
     return () => { active = false }
-  }, [])
+  }, [setAuthenticatedUser])
 
   useEffect(() => {
     if (!session || page !== 'admin' || adminPage !== 'dashboard') return
     let active = true
-    getDashboard().then((data) => {
+    const controller = new AbortController()
+    getDashboard(7, controller.signal).then((data) => {
       if (active) {
         setDashboard(data)
         setDashboardError('')
@@ -187,56 +211,11 @@ function App() {
     }).catch((error: unknown) => {
       if (active) setDashboardError(apiErrorMessage(error))
     })
-    return () => { active = false }
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [session, page, adminPage])
-
-  useEffect(() => {
-    if (page !== 'store') return
-    let active = true
-    Promise.all([listStoreCategories(), listStoreBrands()]).then(([categories, brands]) => {
-      if (!active) return
-      setStoreCategories(categories)
-      setStoreBrands(brands)
-      setStoreFiltersReady(true)
-    }).catch((error: unknown) => {
-      if (active) setStoreError(apiErrorMessage(error))
-    })
-    return () => { active = false }
-  }, [page])
-
-  useEffect(() => {
-    if (page !== 'store' || adminPage === 'p' || !storeFiltersReady) return
-    let active = true
-    setStoreLoading(true)
-    setStoreError('')
-    const categoryId = storeCategories.find((category) => category.name === storeCategory)?.id
-    const brandId = storeBrands.find((brand) => brand.name === storeBrand)?.id
-    const sort = storeSort === 'low' ? 'price_asc' : storeSort === 'high' ? 'price_desc' : storeSort as 'featured' | 'popular'
-    listStoreProducts({ categoryId, brandId, q: storeQuery.trim(), sort }).then((products) => {
-      if (active) setStoreProducts(products)
-    }).catch((error: unknown) => {
-      if (active) setStoreError(apiErrorMessage(error))
-    }).finally(() => {
-      if (active) setStoreLoading(false)
-    })
-    return () => { active = false }
-  }, [page, adminPage, storeFiltersReady, storeCategories, storeBrands, storeCategory, storeBrand, storeQuery, storeSort])
-
-  useEffect(() => {
-    if (page !== 'store' || adminPage !== 'p' || !routeId) return
-    let active = true
-    setStoreDetailLoading(true)
-    setStoreDetailError('')
-    setStoreProduct(null)
-    getStoreProduct(routeId).then((product) => {
-      if (active) setStoreProduct(product)
-    }).catch((error: unknown) => {
-      if (active) setStoreDetailError(apiErrorMessage(error))
-    }).finally(() => {
-      if (active) setStoreDetailLoading(false)
-    })
-    return () => { active = false }
-  }, [page, adminPage, routeId])
 
   useEffect(() => {
     document.body.classList.toggle('noscroll', modalOpen)
@@ -259,13 +238,6 @@ function App() {
     const timer = window.setTimeout(() => setScanFlash(null), 420)
     return () => window.clearTimeout(timer)
   }, [scanFlash])
-  useEffect(() => {
-    if (user?.role === 'sales') {
-      setScanMode('out')
-      setDecreaseReason('Sale')
-    }
-  }, [user])
-
   const notify = (message: string, kind: ToastMessage['kind'] = '') => {
     const id = Date.now() + Math.random()
     setToasts((current) => [...current, { id, message, kind }])
@@ -356,11 +328,11 @@ function App() {
 
   useBarcodeScanner({
     onScan: (code) => {
-      if (!session || page !== 'admin' || modalOpen) return
+      if (!session || page !== 'admin' || adminPage !== 'scan' || modalOpen) return
       void handleScan(code, scanModeRef.current, scanQtyRef.current)
     },
     onScannerDetected: () => {
-      if (session && page === 'admin') setScannerDetected(true)
+      if (session && page === 'admin' && adminPage === 'scan') setScannerDetected(true)
     },
   })
 
@@ -387,8 +359,17 @@ function App() {
   }
 
   const saveProduct = async (draft: ProductDraft) => {
+    const nameError = requiredText(draft.name, 'Product name', 160)
+    if (nameError) return notify(nameError, 'bad')
+    const priceError = validDecimal(draft.price, 'Price', 0.01, 999999999999)
+    if (priceError) return notify(priceError, 'bad')
+    if (draft.lowAt !== undefined) {
+      const lowAtError = validInteger(draft.lowAt, 'Low-stock alert', 0, 999999)
+      if (lowAtError) return notify(lowAtError, 'bad')
+    }
     if (!draft.name.trim()) return notify('Please enter a product name.', 'bad')
-    if (!(draft.price > 0)) return notify('Price must be greater than 0.', 'bad')
+    if (!(draft.price > 0)) return notify('Selling price must be greater than 0.', 'bad')
+    if ((draft.costPrice ?? 0) < 0) return notify('Cost price cannot be negative.', 'bad')
     if (!draft.variants.length) return notify('Add at least one variant.', 'bad')
 
     const combinations = new Set<string>()
@@ -400,8 +381,12 @@ function App() {
 
     const usedCodes = new Set<string>()
     for (const variant of draft.variants) {
+      const stockError = validInteger(variant.stock, 'Variant stock', 0, 999999)
+      if (stockError) return notify(stockError, 'bad')
       const code = variant.barcode.trim()
       if (!code) continue
+      if (code.length > 60) return notify('Barcode must be 60 characters or fewer.', 'bad')
+      if (!/^[A-Za-z0-9 .$\-\/+%]+$/.test(code)) return notify(`Invalid barcode characters: ${code}`, 'bad')
       if (usedCodes.has(code.toLowerCase())) return notify(`Barcode ${code} is used twice in this product.`, 'bad')
       usedCodes.add(code.toLowerCase())
       const existing = inventory.products.flatMap((item) => item.variants.map((itemVariant) => ({ product: item, variant: itemVariant })))
@@ -520,11 +505,11 @@ function App() {
         authenticated: false,
       })
       setAuthToken(response.token)
-      setUser(response.user)
+      setAuthenticatedUser(response.user)
       setSession(true)
       setScannerDetected(false)
       setAuthLoading(false)
-      navigate(response.user.role === 'admin' ? '/admin/dashboard' : '/admin/inventory', { replace: true })
+      navigate(homePath(response.user), { replace: true })
     } catch (error) {
       setLoginError(apiErrorMessage(error))
     } finally {
@@ -579,11 +564,17 @@ function App() {
       setDashboardError(apiErrorMessage(error))
     }
   }
-  const adminDashboardContent = <AdminDashboardPage dashboard={dashboard} error={dashboardError} scannerDetected={scannerDetected} onRetry={() => { void retryDashboard() }} />
+  const adminDashboardContent = <AdminDashboardPage
+    dashboard={dashboard}
+    error={dashboardError}
+    scannerDetected={scannerDetected}
+    onRetry={() => { void retryDashboard() }}
+  />
   const adminProductsContent = <AdminProductsPage
         products={inventory.products}
         types={inventory.masters.types}
-        canManage={canManage}
+        canCreate={can(user, 'products', 'create')}
+        canEdit={can(user, 'products', 'edit')}
         query={productQuery}
         type={productType}
         onQueryChange={setProductQuery}
@@ -596,7 +587,8 @@ function App() {
   const adminInventoryContent = <AdminInventoryPage
         inventory={inventory}
         allVariants={allVariants}
-        canManage={canManage}
+        canRecordSale={can(user, 'inventory', 'create')}
+        canAdjust={can(user, 'inventory', 'edit')}
         inventoryType={inventoryType}
         inventoryQuery={inventoryQuery}
         inventoryFilter={inventoryFilter}
@@ -610,7 +602,7 @@ function App() {
       />
   const barcodeScanContent = <BarcodeScanPage
         allVariants={allVariants}
-        canManage={canManage}
+        allowedModes={allowedScanModes}
         scannerDetected={scannerDetected}
         mode={scanMode}
         qty={scanQty}
@@ -628,12 +620,27 @@ function App() {
       />
   const adminMastersContent = <AdminMastersPage
         masters={inventory.masters}
-        canManage={canManage}
+        canCreate={can(user, 'masters', 'create')}
+        canEdit={can(user, 'masters', 'edit')}
         inputs={masterInputs}
         onInputChange={(key, value) => setMasterInputs((current) => ({ ...current, [key]: value }))}
         onSubmit={submitMaster}
         onRemove={(key, value) => { void removeMaster(key, value) }}
+        onSaveLabelSettings={async (widthMm, heightMm) => {
+          try {
+            await saveBarcodeLabelSettings(widthMm, heightMm)
+            if (await syncAfterWrite()) notify('Barcode label size updated', 'ok')
+          } catch (error) {
+            notify(apiErrorMessage(error), 'bad')
+          }
+        }}
       />
+  const billingContent = <BillingPage
+    masters={inventory.masters}
+    canApplyDiscount={can(user, 'billing', 'edit')}
+    onSaleComplete={syncAfterWrite}
+  />
+  const salesHistoryContent = <SalesHistoryPage />
   const handleLogout = () => {
     scanSessionRef.current += 1
     clearAuthToken()
@@ -663,12 +670,15 @@ function App() {
           products: adminProductsContent,
           inventory: adminInventoryContent,
           scan: barcodeScanContent,
+          billing: billingContent,
+          sales: salesHistoryContent,
           masters: adminMastersContent,
+          users: <UsersPage currentUser={user} />,
+          roles: <RolesPage currentUser={user} />,
         }}
         adminLayoutProps={{
-          role: user?.role ?? 'sales',
+          user,
           scanMode,
-          canManage,
           inventoryError,
           inventoryLoading,
           hasInventory: inventory.products.length > 0,
@@ -685,7 +695,14 @@ function App() {
       ) : null}
       {modal?.type === 'labels' ? (
         <Suspense fallback={<div className="modal-bg" role="status" aria-live="polite"><div className="modal"><div className="empty">Loading barcode labels…</div></div></div>}>
-          <BarcodeLabelsModal product={modal.product} labels={labels} loading={labelsLoading} error={labelsError} onClose={closeModal} />
+          <BarcodeLabelsModal
+            product={modal.product}
+            labels={labels}
+            loading={labelsLoading}
+            error={labelsError}
+            labelSettings={inventory.masters.barcodeLabel}
+            onClose={closeModal}
+          />
         </Suspense>
       ) : null}
     </>

@@ -9,7 +9,9 @@ export interface Variant {
   materialId?: number | null
   stock: number
   sold: number
+  sku?: string
   barcode: string
+  costPrice?: number
   mrp?: number
   sellingPrice?: number
   lowStockThreshold?: number
@@ -27,8 +29,12 @@ export interface Product {
   sizeSystemId?: number | null
   sub: string
   sizeSystem: string
+  /** Selling price to the customer */
   price: number
   basePrice?: number
+  /** Buying price from the wholesale dealer */
+  costPrice?: number
+  baseCostPrice?: number
   desc: string
   gstPercent?: number
   showInStore?: boolean
@@ -63,6 +69,7 @@ export interface Masters {
   colorHex?: Record<string, string | null>
   materials: string[]
   ids?: MasterIds
+  barcodeLabel: { widthMm: number; heightMm: number }
 }
 
 export interface StockMove {

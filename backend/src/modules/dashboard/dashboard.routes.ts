@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth';
+import { authenticate, requirePermission } from '../../middleware/auth';
 import { Product, ProductVariant, StockMovement } from '../../models';
 import {
   dailySales,
@@ -16,7 +16,7 @@ import { variantInclude, variantLabel } from '../products/products.shared';
  * tiles, sales per day, stock & revenue by type, revenue by brand, top products, low stock, recent movements.
  */
 const router = Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('dashboard', 'view'));
 
 router.get('/', async (req, res) => {
   const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 90);
