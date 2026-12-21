@@ -6,11 +6,13 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   CORS_ORIGINS: z.string().default(''),
 
+  DB_DIALECT: z.enum(['mysql', 'sqlite']).default('mysql'),
   DB_HOST: z.string().default('127.0.0.1'),
   DB_PORT: z.coerce.number().default(3306),
-  DB_NAME: z.string().min(1),
-  DB_USER: z.string().min(1),
+  DB_NAME: z.string().min(1).default('jkcs_ms'),
+  DB_USER: z.string().min(1).default('jkcs'),
   DB_PASSWORD: z.string().default(''),
+  DB_STORAGE: z.string().default(''),
   // MySQL 8's default auth needs TLS; set DB_SSL=false only if the server has TLS disabled.
   DB_SSL: z
     .enum(['true', 'false'])

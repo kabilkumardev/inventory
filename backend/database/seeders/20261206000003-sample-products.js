@@ -188,7 +188,7 @@ module.exports = {
           },
         );
         for (const [sz, c, m, stock] of variants) {
-          const code = 'JK' + ++seq;
+          const code = 'VF' + ++seq;
           const [variantId] = await sq.query(
             `INSERT INTO product_variants (product_id, sku, barcode, size_id, color_id, material_id, cost_price, mrp,
                selling_price, stock_qty, sold_qty, low_stock_threshold, is_active, created_at, updated_at)

@@ -1,0 +1,94 @@
+# Vallalar Fast Fashion Inventory
+
+Inventory and billing application with a React storefront/admin frontend, an Express API, and MySQL.
+
+The desktop app is a standalone Electron package. It bundles the React frontend and Express backend and uses a local SQLite database. Docker and MySQL are not required.
+
+## Prerequisites
+
+- Windows 10 or Windows 11
+- Node.js 20 or newer
+- npm
+
+## Docker mode
+
+Docker remains available for the original web deployment:
+
+```powershell
+cd D:\inventory
+Copy-Item .env.example .env
+docker compose up -d --build
+```
+
+Docker URLs:
+
+- Web app: `http://localhost:8080`
+- API: `http://localhost:4000/api/v1`
+- API documentation: `http://localhost:4000/api/docs`
+
+Do not use `docker compose down -v` unless existing MySQL data may be deleted.
+
+## Frontend development
+
+```powershell
+cd D:\inventory\frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+The frontend runs at `http://127.0.0.1:5173`.
+
+## Standalone desktop development
+
+Run:
+
+```powershell
+cd D:\inventory\frontend
+npm.cmd run desktop:dev
+```
+
+This starts Vite and opens Electron after Vite is reachable.
+
+## Build Windows desktop app
+
+```powershell
+cd D:\inventory\frontend
+npm.cmd run desktop:build
+```
+
+The standalone build creates:
+
+- Installer: `frontend\release-standalone\Vallalar Fast Fashion Setup 0.0.0.exe`
+- Portable executable: `frontend\release-standalone\Vallalar Fast Fashion 0.0.0.exe`
+- Unpacked application: `frontend\release-standalone\win-unpacked`
+
+The installer installs no Docker or database service. It includes the frontend, Express backend, SQLite driver, and local database initialization.
+
+## Backend development
+
+```powershell
+cd D:\inventory\backend
+npm.cmd install
+npm.cmd run dev
+```
+
+Backend scripts include:
+
+- `npm.cmd run build` - Compile TypeScript
+- `npm.cmd run test` - Run tests
+- `npm.cmd run db:migrate` - Apply database migrations
+- `npm.cmd run db:seed` - Seed database records
+
+The Docker container runs migrations and seeds automatically.
+
+## Checks
+
+```powershell
+cd D:\inventory\frontend
+npm.cmd run build
+npm.cmd run lint
+
+cd D:\inventory\backend
+npm.cmd run typecheck
+npm.cmd run test
+```

@@ -1,18 +1,44 @@
-# JKCS-MS Inventory UI
+# Vallalar Fast Fashion Inventory Frontend
 
-React + TypeScript frontend for the JKCS-MS inventory API.
+React and TypeScript frontend for the Vallalar Fast Fashion inventory API.
 
-## Run locally
+## Web development
 
-1. Start the JKCS-MS backend and its configured database. The API defaults to `http://localhost:4000/api/v1`.
-2. Copy `.env.example` to `.env.local` if the API is hosted at a different URL, then set `VITE_API_BASE_URL`.
-3. Run `npm run dev` in this project.
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
 
-The admin sign-in uses the API's `POST /auth/login` endpoint. The documented demo credentials are `admin@jkcs.local` / `Admin@123`. The frontend stores the JWT in browser local storage and sends it as a bearer token for protected requests.
+The web frontend runs at `http://127.0.0.1:5173`.
 
-The customer storefront uses the public `/store/*` endpoints. Admin screens use the documented product, master, inventory, dashboard, scan, and label endpoints. API errors are shown in the UI; data is not silently replaced with local demo records.
+To change the API address, copy `.env.example` to `.env.local` and set:
+
+```text
+VITE_API_BASE_URL=http://localhost:4000/api/v1
+```
+
+## Desktop development
+
+Start the standalone desktop app:
+
+```powershell
+cd D:\inventory\frontend
+npm.cmd run desktop:dev
+```
+
+## Build Windows app
+
+```powershell
+npm.cmd run desktop:build
+```
+
+Generated installer and executable files are written to `release-standalone`.
+
+The standalone build bundles the frontend and Express backend. It creates a SQLite database in the Windows user-data directory and does not require Docker or Node.js at runtime.
 
 ## Checks
 
-- `npm run build`
-- `npm run lint`
+```powershell
+npm.cmd run build
+npm.cmd run lint
+```

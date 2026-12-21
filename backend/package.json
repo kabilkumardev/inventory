@@ -1,8 +1,8 @@
 {
-  "name": "jkcs-backend",
+  "name": "vallalar-fast-fashion-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Jaya Krishna Clothing Store Management System (JKCS-MS) - backend API",
+  "description": "Vallalar Fast Fashion Management System - backend API",
   "main": "dist/server.js",
   "engines": {
     "node": ">=20"
@@ -29,6 +29,7 @@
     "morgan": "^1.10.0",
     "mysql2": "^3.14.0",
     "sequelize": "^6.37.7",
+    "sqlite3": "^6.0.1",
     "swagger-ui-express": "^5.0.1",
     "zod": "^3.24.0"
   },
@@ -44,5 +45,8 @@
     "sequelize-cli": "^6.6.3",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true
   }
 }

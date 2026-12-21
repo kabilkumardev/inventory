@@ -25,7 +25,7 @@ function downloadPdf(sale: SaleDto) {
     pdf.text(text, left, y)
     y += 6
   }
-  writeLine('Jaya Krishna Clothing Store', { bold: true, size: 16 })
+  writeLine('Vallalar Fast Fashion', { bold: true, size: 16 })
   if (sale.storeAddress) writeLine(sale.storeAddress)
   if (sale.storePhone)   writeLine(`Phone: ${sale.storePhone}`)
   y += 3
@@ -63,7 +63,7 @@ export default function SaleReceipt({ sale }: SaleReceiptProps) {
     <section className="card receipt-print">
       <div className="receipt-head">
         <div>
-          <div className="muted small">Jaya Krishna Clothing Store</div>
+          <div className="muted small">Vallalar Fast Fashion</div>
           <h2>{sale.invoiceNumber}</h2>
           <div className="muted small">{new Date(sale.createdAt).toLocaleString('en-IN')}</div>
         </div>
