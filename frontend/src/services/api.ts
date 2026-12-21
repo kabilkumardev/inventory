@@ -64,7 +64,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw new ApiError('The request timed out or was cancelled.', 0)
     }
     const message = error instanceof Error ? error.message : 'Network request failed'
-    throw new ApiError(`Unable to reach the JKCS-MS API at ${API_BASE_URL}: ${message}`, 0)
+    throw new ApiError(`Unable to reach the Vallalar Fast Fashion API at ${API_BASE_URL}: ${message}`, 0)
   }
   options.signal?.removeEventListener('abort', abortFromCaller)
   window.clearTimeout(timeout)

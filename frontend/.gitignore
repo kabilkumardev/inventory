@@ -10,6 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+release
+release-vf
+release-standalone
+out
+.webpack
 *.local
 
 # Editor directories and files

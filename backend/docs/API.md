@@ -1,6 +1,6 @@
-# JKCS-MS API Guide
+# Vallalar Fast Fashion API Guide
 
-This is the backend for the Jaya Krishna inventory admin panel and the customer store.
+This is the backend for the Vallalar Fast Fashion inventory admin panel and the customer store.
 
 > **Interactive docs (Swagger):** start the server and open **http://localhost:4000/api/docs**.
 > You can try every endpoint there. Call `POST /auth/login`, click **Authorize** and paste the token.
@@ -33,7 +33,7 @@ npm run dev             # http://localhost:4000/api/v1
 | ---------------- | ------------------------------------------------------------------ |
 | Base URL         | `http://localhost:4000/api/v1`                                     |
 | Swagger UI       | `http://localhost:4000/api/docs`                                   |
-| Seed admin login | `admin@jkcs.local` / `Admin@123` (change it after the first login) |
+| Seed admin login | `admin@vallalar.local` / `Admin@123` (change it after the first login) |
 
 ---
 
@@ -258,13 +258,13 @@ IDs come from `GET /masters`. The numbers below are only examples.
 POST /api/v1/auth/login
 Content-Type: application/json
 
-{ "email": "admin@jkcs.local", "password": "Admin@123" }
+{ "email": "admin@vallalar.local", "password": "Admin@123" }
 ```
 
 ```json
 {
   "token": "eyJhbGciOi...",
-  "user": { "id": 1, "name": "Store Admin", "role": "admin", "email": "admin@jkcs.local" }
+  "user": { "id": 1, "name": "Store Admin", "role": "admin", "email": "admin@vallalar.local" }
 }
 ```
 

@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 /** Seeds the first admin account. Change the password right after first login. */
 module.exports = {
   async up(queryInterface) {
-    const email = process.env.SEED_ADMIN_EMAIL || 'admin@jkcs.local';
+    const email = process.env.SEED_ADMIN_EMAIL || 'admin@vallalar.local';
     const password = process.env.SEED_ADMIN_PASSWORD || 'Admin@123';
 
     // The built-in Administrator role, created by the roles-permissions migration
@@ -30,6 +30,6 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    await queryInterface.bulkDelete('users', { email: process.env.SEED_ADMIN_EMAIL || 'admin@jkcs.local' });
+    await queryInterface.bulkDelete('users', { email: process.env.SEED_ADMIN_EMAIL || 'admin@vallalar.local' });
   },
 };

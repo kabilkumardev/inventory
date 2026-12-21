@@ -30,7 +30,11 @@ export default function StorefrontPage({
     <>
       <StoreHeader active={category} categories={categories} bagCount={bagCount} onCategoryChange={onCategoryChange} />
       <main className="store">
-        <section className="hero"><h1>{category === 'All' ? 'New season, every day' : category}</h1><p className="muted">Sarees, shirts, t-shirts and pants from the brands you love.</p></section>
+        {category === 'All' ? (
+          <img className="store-banner" src="/vallalar-banner.png" alt="Vallalar Fast Fashion - Wear Better. Live Stylish." />
+        ) : (
+          <section className="hero"><h1>{category}</h1><p className="muted">Explore Vallalar Fast Fashion {category.toLowerCase()}.</p></section>
+        )}
         <div className="store-tools">
           <div className="chips">{categoryNames.map((type) => <button key={type} className={`chip ${category === type ? 'active' : ''}`} onClick={() => onCategoryChange(type)}>{type}</button>)}</div>
           <div className="tools-right">
@@ -48,7 +52,7 @@ export default function StorefrontPage({
           : products.length ? products.map((product) => <ProductCard key={product.id} product={product} onOpen={onProductOpen} />)
             : <div className="empty" style={{ gridColumn: '1 / -1' }}>No products match your filters.</div>}</div>
       </main>
-      <footer className="store-foot">© {new Date().getFullYear()} Jaya Krishna</footer>
+      <footer className="store-foot">© {new Date().getFullYear()} Vallalar Fast Fashion</footer>
     </>
   )
 }

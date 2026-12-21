@@ -1,5 +1,5 @@
 /**
- * OpenAPI 3 spec for the JKCS-MS API. Served by Swagger UI at /api/docs (raw JSON at /api/docs.json).
+ * OpenAPI 3 spec for the Vallalar Fast Fashion API. Served by Swagger UI at /api/docs (raw JSON at /api/docs.json).
  * Keep this in sync when routes change.
  */
 
@@ -49,7 +49,7 @@ const MASTER_KINDS = [
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'Jaya Krishna Clothing Store – API',
+    title: 'Vallalar Fast Fashion – API',
     version: '0.1.0',
     description: [
       'Backend for the inventory admin panel and the customer store.',
@@ -747,7 +747,7 @@ export const openApiSpec = {
             required: ['email', 'password'],
             properties: { email: { type: 'string', format: 'email' }, password: str },
           },
-          { email: 'admin@jkcs.local', password: 'Admin@123' },
+          { email: 'admin@vallalar.local', password: 'Admin@123' },
         ),
         responses: {
           200: ok({ type: 'object', properties: { token: str, user: ref('User') } }, 'Logged in'),

@@ -88,7 +88,7 @@ export default function StoreProductDetail({
         </div>
         <h2>You may also like</h2><div className="pgrid">{related.map((item) => <ProductCard key={item.id} product={item} onOpen={onProductOpen} />)}</div>
       </main>
-      <footer className="store-foot">© {new Date().getFullYear()} Jaya Krishna</footer>
+      <footer className="store-foot">© {new Date().getFullYear()} Vallalar Fast Fashion</footer>
     </>
   )
 }

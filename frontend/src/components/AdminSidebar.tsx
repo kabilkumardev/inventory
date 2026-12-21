@@ -17,7 +17,7 @@ export default function AdminSidebar({ user, scanMode, scannerHint, onLogout }: 
   }
   return (
     <aside className="side">
-      <div className="brand"><div className="logo-mark">JK</div><div><b>Jaya Krishna</b><div className="muted small">{user ? `${user.name} · ${user.role.name}` : 'Admin'}</div></div></div>
+      <div className="brand"><img className="logo-mark" src="/vallalar-logo.png" alt="" /><div><b>Vallalar Fast Fashion</b><div className="muted small">{user ? `${user.name} · ${user.role.name}` : 'Admin'}</div></div></div>
       <nav>{ADMIN_PAGES.filter((item) => can(user, item.path)).map(({ path, label }) => (
         <NavLink key={path} to={`/admin/${path}`} className={({ isActive }) => isActive ? 'active' : ''}>{label}</NavLink>
       ))}</nav>

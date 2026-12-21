@@ -2,7 +2,7 @@
 module.exports = {
   apps: [
     {
-      name: 'jkcs-backend',
+      name: 'vallalar-fast-fashion-backend',
       script: 'dist/server.js',
       instances: 1,
       env: { NODE_ENV: 'production' },

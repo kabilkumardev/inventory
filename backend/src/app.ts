@@ -33,7 +33,7 @@ app.use(
   helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }),
   swaggerUi.serve,
   swaggerUi.setup(openApiSpec, {
-    customSiteTitle: 'JKCS-MS API docs',
+    customSiteTitle: 'Vallalar Fast Fashion API docs',
     swaggerOptions: { persistAuthorization: true, docExpansion: 'none' },
   }),
 );

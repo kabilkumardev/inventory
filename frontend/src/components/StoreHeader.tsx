@@ -12,7 +12,7 @@ export default function StoreHeader({ active, categories, bagCount, onCategoryCh
 
   return (
     <header className="store-head"><div className="in">
-      <Link to="/store" className="brand" onClick={() => onCategoryChange('All')}><div className="logo-mark">JK</div><b>Jaya Krishna</b></Link>
+      <Link to="/store" className="brand" onClick={() => onCategoryChange('All')}><img className="logo-mark" src="/vallalar-logo.png" alt="" /><b>Vallalar Fast Fashion</b></Link>
       <nav className="store-nav">{categoryNames.map((type) => (
         <Link key={type} to="/store" className={active === type ? 'active' : ''} onClick={() => onCategoryChange(type)}>{type === 'All' ? 'All products' : type}</Link>
       ))}</nav>

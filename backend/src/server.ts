@@ -1,10 +1,15 @@
 import { app } from './app';
 import { env } from './config/env';
 import { sequelize } from './models';
+import { seedDesktopDatabase } from './desktopSeed';
 
 async function start() {
   try {
     await sequelize.authenticate();
+    if (env.DB_DIALECT === 'sqlite') {
+      await sequelize.sync();
+      await seedDesktopDatabase();
+    }
     console.log('Database connected');
   } catch (err) {
     console.error('Unable to connect to the database:', err);
@@ -12,7 +17,7 @@ async function start() {
   }
 
   const server = app.listen(env.PORT, () => {
-    console.log(`JKCS-MS API running on http://localhost:${env.PORT}/api/v1 (${env.NODE_ENV})`);
+    console.log(`Vallalar Fast Fashion API running on http://localhost:${env.PORT}/api/v1 (${env.NODE_ENV})`);
   });
 
   const shutdown = (signal: string) => {
