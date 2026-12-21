@@ -1,6 +1,9 @@
 {
   "name": "vallalar-fast-fashion-desktop",
+  "version": "0.0.0",
   "private": true,
+  "description": "Vallalar Fast Fashion desktop application",
+  "author": "Vallalar Fast Fashion",
   "main": "src/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"npm --prefix ../frontend run dev\" \"wait-on http://127.0.0.1:5173 && electron . --dev\"",

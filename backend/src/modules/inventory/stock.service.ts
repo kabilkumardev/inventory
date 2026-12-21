@@ -79,15 +79,23 @@ export async function setStock(
 /** Next free auto barcode, e.g. JK10000031. Must run inside a transaction. */
 export async function nextBarcode(transaction: Transaction, taken: Set<string> = new Set()): Promise<string> {
   for (;;) {
+    const isSqlite = sequelize.getDialect() === 'sqlite';
     const [row] = await sequelize.query<{ value: string }>(
-      "SELECT value FROM sequences WHERE name = 'barcode' FOR UPDATE",
+      "SELECT value FROM sequences WHERE name = 'barcode'",
       { type: QueryTypes.SELECT, transaction },
     );
     const value = Number(row?.value ?? 10000000) + 1;
-    await sequelize.query(
-      "INSERT INTO sequences (name, value) VALUES ('barcode', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
-      { replacements: [value], transaction },
-    );
+    if (isSqlite) {
+      await sequelize.query(
+        "INSERT INTO sequences (name, value) VALUES ('barcode', ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+        { replacements: [value], transaction },
+      );
+    } else {
+      await sequelize.query(
+        "INSERT INTO sequences (name, value) VALUES ('barcode', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+        { replacements: [value], transaction },
+      );
+    }
     const code = `JK${value}`;
     if (taken.has(code)) continue;
     const exists = await ProductVariant.count({ where: { barcode: code }, transaction });

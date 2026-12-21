@@ -7,11 +7,10 @@ import { useMemo } from 'react'
 interface AdminDashboardPageProps {
   dashboard: DashboardDto | null
   error: string
-  scannerDetected: boolean
   onRetry: () => void
 }
 
-export default function AdminDashboardPage({ dashboard, error, scannerDetected, onRetry }: AdminDashboardPageProps) {
+export default function AdminDashboardPage({ dashboard, error, onRetry }: AdminDashboardPageProps) {
   const report = dashboard
   const maxima = useMemo(() => report ? [
     Math.max(1, ...report.stockByCategory.map((item) => item.units)),
@@ -38,10 +37,10 @@ export default function AdminDashboardPage({ dashboard, error, scannerDetected, 
   return (
     <>
       {error ? <div className="scan-err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div> : null}
-      <div className={`scanner-status-card${scannerDetected ? ' detected' : ''}`} role="status" aria-live="polite">
+      <Link className="scanner-status-card" to="/admin/billing" aria-label="Open Billing / POS">
         <span className="scanner-status-dot" aria-hidden="true" />
-        <b>Barcode scanner</b>
-      </div>
+        <b>Billing / POS</b>
+      </Link>
       <div className="tiles">{tiles.map(([title, number, note, style]) => <div key={title} className={`tile ${style}`}><div className="label">{title}</div><div className="value">{number}</div><div className="muted small">{note}</div></div>)}</div>
       <div className="grid2">
         <div className="card"><h3>Sales — last 7 days <span className="muted small">· {money(report.sales.totalRevenue)}</span></h3>

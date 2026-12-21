@@ -1,6 +1,6 @@
 /** Mirrors backend/src/modules/roles/permissions.ts */
 export type PermissionAction = 'view' | 'create' | 'edit'
-export type ModuleKey = 'dashboard' | 'products' | 'inventory' | 'scan' | 'billing' | 'sales' | 'masters' | 'users' | 'roles'
+export type ModuleKey = 'dashboard' | 'products' | 'inventory' | 'billing' | 'sales' | 'masters' | 'users' | 'roles'
 export type ModulePermission = Record<PermissionAction, boolean>
 export type PermissionMap = Record<ModuleKey, ModulePermission>
 
@@ -19,7 +19,6 @@ export const ADMIN_PAGES: Array<{ path: ModuleKey; label: string }> = [
   { path: 'dashboard', label: 'Dashboard' },
   { path: 'products', label: 'Product Management' },
   { path: 'inventory', label: 'Inventory' },
-  { path: 'scan', label: 'Barcode Scan' },
   { path: 'billing', label: 'Billing / POS' },
   { path: 'sales', label: 'Sales History' },
   { path: 'masters', label: 'Masters / Settings' },

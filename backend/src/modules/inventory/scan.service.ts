@@ -33,7 +33,7 @@ export interface ScanRepository {
 
 export interface ScanActor {
   userId: number;
-  /** Lookup needs Barcode Scan › View, Sale / Stock Out › Create, Stock In › Edit */
+  /** POS lookups use Billing permissions; stock changes use Inventory permissions. */
   allowedModes: Record<ScanMode, boolean>;
 }
 

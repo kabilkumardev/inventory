@@ -16,7 +16,32 @@ app.set('trust proxy', 1); // behind Nginx
 app.use(helmet());
 app.use(
   cors({
-    origin: env.corsOrigins.length ? env.corsOrigins : true,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      try {
+        const hostname = new URL(origin).hostname;
+        if (
+          hostname === 'localhost' ||
+          hostname === '127.0.0.1'
+        ) {
+          callback(null, true);
+          return;
+        }
+      } catch {
+        // Fall through to the configured origin list.
+      }
+
+      if (!env.corsOrigins.length || env.corsOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error('Origin not allowed by CORS'));
+    },
     credentials: true,
   }),
 );

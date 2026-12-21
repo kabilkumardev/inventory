@@ -15,6 +15,7 @@ import {
 
 export async function seedDesktopDatabase(): Promise<void> {
   await sequelize.transaction(async (transaction) => {
+    await RolePermission.destroy({ where: { module: 'scan' }, transaction });
     const adminRole = await Role.findOrCreate({
       where: { name: 'Administrator' },
       defaults: {

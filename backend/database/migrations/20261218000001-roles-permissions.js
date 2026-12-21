@@ -23,14 +23,14 @@ const ROLES = [
     name: 'Manager',
     description: 'Manages products, stock and masters. Bills without discounts.',
     is_system: false,
-    permissions: { products: VCE, inventory: VCE, scan: VCE, billing: VC, sales: V, masters: VCE },
+    permissions: { products: VCE, inventory: VCE, billing: VC, sales: V, masters: VCE },
   },
   {
     key: 'sales',
     name: 'Sales',
     description: 'Billing, sale scans and stock lookup.',
     is_system: false,
-    permissions: { inventory: VC, scan: VC, billing: VC, sales: V },
+    permissions: { inventory: VC, billing: VC, sales: V },
   },
 ];
 

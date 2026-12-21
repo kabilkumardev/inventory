@@ -8,7 +8,7 @@ import {
 } from '../src/modules/inventory/scan.service';
 
 const adminModes = { lookup: true, out: true, in: true };
-/** Default Sales role: Barcode Scan › View + Create, no Edit (Stock In) */
+/** Default Sales role: Billing › View + Create, no Inventory Edit (Stock In) */
 const salesModes = { lookup: true, out: true, in: false };
 
 function createRepository(initialStock: number) {
@@ -114,7 +114,7 @@ test('stock-out with insufficient stock returns a clear 400 error', async () => 
   );
 });
 
-test('stock-in scans are refused without Barcode Scan › Edit', async () => {
+test('stock-in scans are refused without Inventory Edit permission', async () => {
   const state = createRepository(4);
 
   await assert.rejects(

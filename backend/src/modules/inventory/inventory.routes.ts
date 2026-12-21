@@ -200,9 +200,9 @@ router.post('/scan', validate({ body: scanSchema }), async (req, res) => {
     {
       userId: req.user!.id,
       allowedModes: {
-        lookup: can(req.user, 'scan', 'view'),
-        out: can(req.user, 'scan', 'create'),
-        in: can(req.user, 'scan', 'edit'),
+        lookup: can(req.user, 'billing', 'view') || can(req.user, 'inventory', 'view'),
+        out: can(req.user, 'billing', 'create') || can(req.user, 'inventory', 'create'),
+        in: can(req.user, 'inventory', 'edit'),
       },
     },
     {

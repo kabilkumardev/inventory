@@ -103,7 +103,7 @@ async function startBackend() {
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
       PORT: String(backendPort),
-      CORS_ORIGINS: `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`,
+      CORS_ORIGINS: `http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`,
       DB_DIALECT: 'sqlite',
       DB_STORAGE: databasePath,
       JWT_SECRET: desktopConfigFile.jwtSecret,
@@ -175,6 +175,13 @@ app.whenReady().then(async () => {
   if (!isDev) {
     const backendReady = await startBackend()
     await startFrontendServer()
+    if (!backendReady) {
+      const window = new BrowserWindow({ width: 700, height: 300 })
+      await window.loadURL('data:text/html,<h1>Startup failed</h1><p>The local backend did not start.</p>')
+      return
+    }
+  } else {
+    const backendReady = await startBackend()
     if (!backendReady) {
       const window = new BrowserWindow({ width: 700, height: 300 })
       await window.loadURL('data:text/html,<h1>Startup failed</h1><p>The local backend did not start.</p>')

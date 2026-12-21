@@ -1,11 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import AppRouter from './app/routes/AppRouter'
 import type { StoreDetailSelection } from './features/store/StoreProductDetail'
-import useBarcodeScanner from './hooks/useBarcodeScanner'
 import useInventory from './hooks/useInventory'
 import useStorefront from './hooks/useStorefront'
-import type { Mode, Product, ScanLog, ScanResult, StockMove, Variant } from './types/inventory'
+import type { Product, StockMove, Variant } from './types/inventory'
 import type { ProductDraft } from './types/productDraft'
 import { can, homePath } from './types/permissions'
 import { labelVariant } from './utils/inventory'
@@ -27,7 +26,6 @@ import {
   getProductLabels,
   saveBarcodeLabelSettings,
   saveProduct as saveProductApi,
-  scanInventory,
   setInventoryStock,
   type ApiUser,
   type BarcodeLabelDto,
@@ -40,7 +38,6 @@ const ProductEditorModal = lazy(() => import('./features/products/ProductEditorM
 const AdminDashboardPage = lazy(() => import('./features/admin/AdminDashboardPage'))
 const AdminProductsPage = lazy(() => import('./features/admin/AdminProductsPage'))
 const AdminInventoryPage = lazy(() => import('./features/admin/AdminInventoryPage'))
-const BarcodeScanPage = lazy(() => import('./features/admin/BarcodeScanPage'))
 const AdminMastersPage = lazy(() => import('./features/masters/AdminMastersPage'))
 const BillingPage = lazy(() => import('./features/admin/BillingPage'))
 const SalesHistoryPage = lazy(() => import('./features/admin/SalesHistoryPage'))
@@ -53,30 +50,6 @@ interface ToastMessage {
   id: number
   message: string
   kind: 'ok' | 'bad' | ''
-}
-
-function playScanBeep(success: boolean): void {
-  if (!window.AudioContext) return
-
-  let context: AudioContext | undefined
-  try {
-    context = new window.AudioContext()
-    const oscillator = context.createOscillator()
-    const gain = context.createGain()
-    const duration = success ? 0.12 : 0.24
-    oscillator.type = 'sine'
-    oscillator.frequency.value = success ? 880 : 260
-    gain.gain.setValueAtTime(0.06, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration)
-    oscillator.connect(gain)
-    gain.connect(context.destination)
-    oscillator.onended = () => { void context?.close() }
-    oscillator.start()
-    oscillator.stop(context.currentTime + duration)
-  } catch (error) {
-    console.warn('Could not play the barcode scan sound.', error)
-    if (context) void context.close()
-  }
 }
 
 function App() {
@@ -127,49 +100,22 @@ function App() {
   const [inventoryType, setInventoryType] = useState('All')
   const [inventoryFilter, setInventoryFilter] = useState('all')
   const [decreaseReason, setDecreaseReason] = useState<StockMove['reason']>('Sale')
-  const [scanMode, setScanMode] = useState<Mode>('lookup')
-  const [scanQty, setScanQty] = useState(1)
-  const [scanCode, setScanCode] = useState('')
-  const [lastScan, setLastScan] = useState<ScanResult | { barcode: string; error: string } | null>(null)
-  const [scanLog, setScanLog] = useState<ScanLog[]>([])
-  const [scanLoading, setScanLoading] = useState(false)
-  const [scanFlash, setScanFlash] = useState<'success' | 'error' | null>(null)
-  const [scannerDetected, setScannerDetected] = useState(false)
   const [bag, setBag] = useState(0)
   const [selection, setSelection] = useState<Record<string, StoreDetailSelection>>({})
   const [quantity, setQuantity] = useState(1)
   const [masterInputs, setMasterInputs] = useState<Record<string, string>>({})
-  const scanModeRef = useRef(scanMode)
-  const scanQtyRef = useRef(scanQty)
-  const scanInputRef = useRef<HTMLInputElement>(null)
-  const lastScanAttemptRef = useRef<{ barcode: string; at: number } | null>(null)
-  const scanSessionRef = useRef(0)
   const modalOpen = modal !== null
 
-  const allowedScanModes: Mode[] = [
-    ...(can(user, 'scan', 'edit') ? ['in' as const] : []),
-    ...(can(user, 'scan', 'create') ? ['out' as const] : []),
-    ...(can(user, 'scan', 'view') ? ['lookup' as const] : []),
-  ]
   const setAuthenticatedUser = useCallback((nextUser: ApiUser) => {
     setUser(nextUser)
-    // Start on a scan mode and "−" reason the role is allowed to use
-    if (!can(nextUser, 'scan', 'edit')) setScanMode(can(nextUser, 'scan', 'create') ? 'out' : 'lookup')
     if (!can(nextUser, 'inventory', 'edit')) setDecreaseReason('Sale')
   }, [])
 
   useEffect(() => {
     const expireSession = () => {
-      scanSessionRef.current += 1
       setUser(null)
       setSession(false)
       setAuthLoading(false)
-      setLastScan(null)
-      setScanLog([])
-      setScanLoading(false)
-      setScanFlash(null)
-      setScannerDetected(false)
-      lastScanAttemptRef.current = null
       setLoginError('Your session expired. Please sign in again.')
       navigate('/login')
     }
@@ -231,13 +177,6 @@ function App() {
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [modalOpen])
 
-  useEffect(() => { scanModeRef.current = scanMode }, [scanMode])
-  useEffect(() => { scanQtyRef.current = scanQty }, [scanQty])
-  useEffect(() => {
-    if (!scanFlash) return
-    const timer = window.setTimeout(() => setScanFlash(null), 420)
-    return () => window.clearTimeout(timer)
-  }, [scanFlash])
   const notify = (message: string, kind: ToastMessage['kind'] = '') => {
     const id = Date.now() + Math.random()
     setToasts((current) => [...current, { id, message, kind }])
@@ -260,81 +199,6 @@ function App() {
     }
     return true
   }
-
-  const handleScan = async (rawCode: string, mode = scanMode, qty = scanQty) => {
-    const code = rawCode.trim()
-    if (!code) return
-
-    const now = Date.now()
-    const previous = lastScanAttemptRef.current
-    if (previous?.barcode === code && now - previous.at < 300) return
-    lastScanAttemptRef.current = { barcode: code, at: now }
-
-    const scanSession = scanSessionRef.current
-    setScanLoading(true)
-    setScanFlash(null)
-    try {
-      const entry = await scanInventory(code, mode, qty)
-      if (scanSession !== scanSessionRef.current) return
-      setLastScan(entry)
-      setScanLoading(false)
-      setScanFlash('success')
-      playScanBeep(true)
-      const logEntry: ScanLog = {
-        id: `${entry.ts}-${Math.random()}`,
-        ts: entry.ts,
-        barcode: entry.barcode,
-        productName: entry.name,
-        mode: entry.mode,
-        qty: entry.qty,
-        stock: entry.stock,
-        status: 'success',
-      }
-      setScanLog((current) => [logEntry, ...current].slice(0, 40))
-      if (mode !== 'lookup' && !await syncAfterWrite()) return
-      notify(mode === 'lookup'
-        ? `${entry.name} · ${entry.stock} in stock`
-        : `${entry.name}: ${entry.before} → ${entry.after}`, 'ok')
-    } catch (error) {
-      if (scanSession !== scanSessionRef.current) return
-      const message = error instanceof ApiError && error.status === 404
-        ? `No product found for ${code}`
-        : error instanceof ApiError && [400, 409].includes(error.status) && /insufficient|not enough/i.test(error.message)
-          ? 'Insufficient stock'
-          : apiErrorMessage(error)
-      const ts = Date.now()
-      setLastScan({ barcode: code, error: message })
-      setScanFlash('error')
-      playScanBeep(false)
-      const logEntry: ScanLog = {
-        id: `${ts}-${Math.random()}`,
-        ts,
-        barcode: code,
-        productName: error instanceof ApiError && error.status === 404 ? 'Unknown product' : 'Scan failed',
-        mode,
-        qty,
-        stock: null,
-        status: 'failed',
-        message,
-      }
-      setScanLog((current) => [logEntry, ...current].slice(0, 40))
-      notify(message, 'bad')
-    } finally {
-      setScanLoading(false)
-      setScanCode('')
-      window.requestAnimationFrame(() => scanInputRef.current?.focus())
-    }
-  }
-
-  useBarcodeScanner({
-    onScan: (code) => {
-      if (!session || page !== 'admin' || adminPage !== 'scan' || modalOpen) return
-      void handleScan(code, scanModeRef.current, scanQtyRef.current)
-    },
-    onScannerDetected: () => {
-      if (session && page === 'admin' && adminPage === 'scan') setScannerDetected(true)
-    },
-  })
 
   const allVariants = useMemo(
     () => inventory.inventoryRows || inventory.products.flatMap((product) => product.variants.map((variant) => ({ product, variant }))),
@@ -507,7 +371,6 @@ function App() {
       setAuthToken(response.token)
       setAuthenticatedUser(response.user)
       setSession(true)
-      setScannerDetected(false)
       setAuthLoading(false)
       navigate(homePath(response.user), { replace: true })
     } catch (error) {
@@ -567,7 +430,6 @@ function App() {
   const adminDashboardContent = <AdminDashboardPage
     dashboard={dashboard}
     error={dashboardError}
-    scannerDetected={scannerDetected}
     onRetry={() => { void retryDashboard() }}
   />
   const adminProductsContent = <AdminProductsPage
@@ -600,24 +462,6 @@ function App() {
         onChangeStock={(variant, delta, reason) => { void changeStock(variant, delta, reason) }}
         onSaveStockCount={(variant, value) => { void saveStockCount(variant, value) }}
       />
-  const barcodeScanContent = <BarcodeScanPage
-        allVariants={allVariants}
-        allowedModes={allowedScanModes}
-        scannerDetected={scannerDetected}
-        mode={scanMode}
-        qty={scanQty}
-        code={scanCode}
-        lastScan={lastScan}
-        log={scanLog}
-        loading={scanLoading}
-        flash={scanFlash}
-        inputRef={scanInputRef}
-        onModeChange={setScanMode}
-        onQtyChange={setScanQty}
-        onCodeChange={setScanCode}
-        onScan={(code) => { void handleScan(code) }}
-        onClearLog={() => setScanLog([])}
-      />
   const adminMastersContent = <AdminMastersPage
         masters={inventory.masters}
         canCreate={can(user, 'masters', 'create')}
@@ -642,17 +486,10 @@ function App() {
   />
   const salesHistoryContent = <SalesHistoryPage />
   const handleLogout = () => {
-    scanSessionRef.current += 1
     clearAuthToken()
     setUser(null)
     setSession(false)
     setAuthLoading(false)
-    setLastScan(null)
-    setScanLog([])
-    setScanLoading(false)
-    setScanFlash(null)
-    setScannerDetected(false)
-    lastScanAttemptRef.current = null
     navigate('/login', { replace: true })
   }
 
@@ -669,7 +506,6 @@ function App() {
           dashboard: adminDashboardContent,
           products: adminProductsContent,
           inventory: adminInventoryContent,
-          scan: barcodeScanContent,
           billing: billingContent,
           sales: salesHistoryContent,
           masters: adminMastersContent,
@@ -678,7 +514,6 @@ function App() {
         }}
         adminLayoutProps={{
           user,
-          scanMode,
           inventoryError,
           inventoryLoading,
           hasInventory: inventory.products.length > 0,

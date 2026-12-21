@@ -29,11 +29,6 @@ export const MODULES = [
     },
   },
   {
-    key: 'scan',
-    label: 'Barcode Scan',
-    hints: { view: 'Look up a barcode', create: 'Sale / Stock Out scans', edit: 'Stock In scans' },
-  },
-  {
     key: 'billing',
     label: 'Billing / POS',
     hints: { view: 'Open the POS', create: 'Create bills and take payment', edit: 'Give discounts on bills' },

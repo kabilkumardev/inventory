@@ -112,8 +112,12 @@ const istDay = (offsetDays = 0) =>
 /** Daily sales for the last N days (oldest first), zero-filled. */
 export async function dailySales(days = 7) {
   const from = istDay(days - 1);
+  const dayExpression =
+    sequelize.getDialect() === 'sqlite'
+      ? "strftime('%Y-%m-%d', m.created_at)"
+      : "DATE_FORMAT(m.created_at, '%Y-%m-%d')";
   const rows = await select<any>(
-    `SELECT DATE_FORMAT(m.created_at, '%Y-%m-%d') AS day,
+    `SELECT ${dayExpression} AS day,
             SUM(-m.qty_change) AS units, SUM(-m.qty_change * m.unit_price) AS revenue
        FROM stock_movements m
       WHERE ${SALES} AND m.created_at >= ?
