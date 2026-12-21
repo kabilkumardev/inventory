@@ -1,4 +1,4 @@
-import type { AuthUser } from '../middleware/auth';
+import type { AuthUser } from '../middlewares/auth';
 
 declare global {
   namespace Express {

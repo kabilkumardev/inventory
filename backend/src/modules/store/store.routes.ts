@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Op, WhereOptions } from 'sequelize';
 import { z } from 'zod';
-import { validate } from '../../middleware/validate';
+import { validate } from '../../middlewares/validate';
 import { Brand, Category, Product, sequelize } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 import { productInclude, variantOrder } from '../products/products.shared';

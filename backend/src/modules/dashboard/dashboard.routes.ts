@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requirePermission } from '../../middleware/auth';
+import { authenticate, requirePermission } from '../../middlewares/auth';
 import { Product, ProductVariant, StockMovement } from '../../models';
 import {
   dailySales,

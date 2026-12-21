@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
-import AppRouter from './routes/AppRouter'
-import type { StoreDetailSelection } from './components/store/StoreProductDetail'
+import AppRouter from './app/routes/AppRouter'
+import type { StoreDetailSelection } from './features/store/StoreProductDetail'
 import useBarcodeScanner from './hooks/useBarcodeScanner'
 import useInventory from './hooks/useInventory'
 import useStorefront from './hooks/useStorefront'
@@ -35,20 +35,20 @@ import {
 } from './services/inventoryApi'
 import './App.css'
 
-const BarcodeLabelsModal = lazy(() => import('./components/BarcodeLabelsModal'))
-const ProductEditorModal = lazy(() => import('./components/ProductEditorModal'))
-const AdminDashboardPage = lazy(() => import('./components/admin/AdminDashboardPage'))
-const AdminProductsPage = lazy(() => import('./components/admin/AdminProductsPage'))
-const AdminInventoryPage = lazy(() => import('./components/admin/AdminInventoryPage'))
-const BarcodeScanPage = lazy(() => import('./components/admin/BarcodeScanPage'))
-const AdminMastersPage = lazy(() => import('./components/admin/AdminMastersPage'))
-const BillingPage = lazy(() => import('./components/admin/BillingPage'))
-const SalesHistoryPage = lazy(() => import('./components/admin/SalesHistoryPage'))
-const UsersPage = lazy(() => import('./components/admin/UsersPage'))
-const RolesPage = lazy(() => import('./components/admin/RolesPage'))
-const LoginPage = lazy(() => import('./components/LoginPage'))
-const StorefrontPage = lazy(() => import('./components/store/StorefrontPage'))
-const StoreProductDetail = lazy(() => import('./components/store/StoreProductDetail'))
+const BarcodeLabelsModal = lazy(() => import('./features/products/BarcodeLabelsModal'))
+const ProductEditorModal = lazy(() => import('./features/products/ProductEditorModal'))
+const AdminDashboardPage = lazy(() => import('./features/admin/AdminDashboardPage'))
+const AdminProductsPage = lazy(() => import('./features/admin/AdminProductsPage'))
+const AdminInventoryPage = lazy(() => import('./features/admin/AdminInventoryPage'))
+const BarcodeScanPage = lazy(() => import('./features/admin/BarcodeScanPage'))
+const AdminMastersPage = lazy(() => import('./features/masters/AdminMastersPage'))
+const BillingPage = lazy(() => import('./features/admin/BillingPage'))
+const SalesHistoryPage = lazy(() => import('./features/admin/SalesHistoryPage'))
+const UsersPage = lazy(() => import('./features/admin/UsersPage'))
+const RolesPage = lazy(() => import('./features/admin/RolesPage'))
+const LoginPage = lazy(() => import('./features/auth/LoginPage'))
+const StorefrontPage = lazy(() => import('./features/store/StorefrontPage'))
+const StoreProductDetail = lazy(() => import('./features/store/StoreProductDetail'))
 interface ToastMessage {
   id: number
   message: string
@@ -386,7 +386,7 @@ function App() {
       const code = variant.barcode.trim()
       if (!code) continue
       if (code.length > 60) return notify('Barcode must be 60 characters or fewer.', 'bad')
-      if (!/^[A-Za-z0-9 .$\-\/+%]+$/.test(code)) return notify(`Invalid barcode characters: ${code}`, 'bad')
+      if (!/^[A-Za-z0-9 .$+\-%/]+$/.test(code)) return notify(`Invalid barcode characters: ${code}`, 'bad')
       if (usedCodes.has(code.toLowerCase())) return notify(`Barcode ${code} is used twice in this product.`, 'bad')
       usedCodes.add(code.toLowerCase())
       const existing = inventory.products.flatMap((item) => item.variants.map((itemVariant) => ({ product: item, variant: itemVariant })))

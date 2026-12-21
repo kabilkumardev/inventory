@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { ModelStatic } from 'sequelize';
 import { z, ZodTypeAny } from 'zod';
-import { authenticate, requirePermission } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
+import { authenticate, requirePermission } from '../../middlewares/auth';
+import { validate } from '../../middlewares/validate';
 import { Brand, Category, Color, Material, Product, Setting, Size, SizeSystem, SubCategory } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 

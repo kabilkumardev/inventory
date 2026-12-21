@@ -51,8 +51,6 @@ export default function useStorefront({ isStorePage, isProductPage, productId }:
     let active = true
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-    // The effect owns this request, so its loading state starts with the request.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(true)
       setError('')
     const categoryId = categories.find((item) => item.name === category)?.id

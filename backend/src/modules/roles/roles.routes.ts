@@ -1,8 +1,8 @@
 import { Router, type Request } from 'express';
 import { Op, type Transaction } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, requireAnyPermission, requirePermission } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
+import { authenticate, requireAnyPermission, requirePermission } from '../../middlewares/auth';
+import { validate } from '../../middlewares/validate';
 import { Role, RolePermission, User, sequelize } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 import {

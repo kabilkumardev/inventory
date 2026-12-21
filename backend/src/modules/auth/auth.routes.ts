@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
-import { authenticate, loadAuthUser, type AuthUser } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
+import { authenticate, loadAuthUser, type AuthUser } from '../../middlewares/auth';
+import { validate } from '../../middlewares/validate';
 import { User } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 import { signToken } from '../../utils/jwt';

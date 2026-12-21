@@ -1,0 +1,14 @@
+{
+  "name": "vallalar-fast-fashion",
+  "private": true,
+  "scripts": {
+    "desktop:dev": "npm --prefix desktop run dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "frontend:dev": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build",
+    "backend:dev": "npm --prefix backend run dev",
+    "backend:build": "npm --prefix backend run build",
+    "db:backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/database/backup-mysql.ps1",
+    "db:restore": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/database/restore-mysql.ps1"
+  }
+}

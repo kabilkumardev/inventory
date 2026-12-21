@@ -167,3 +167,5 @@ frontend/.webpack/
 *.blockmap
 *.nsis.7z
 *.sqlite
+desktop/node_modules/
+release-standalone/

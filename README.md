@@ -43,7 +43,7 @@ The frontend runs at `http://127.0.0.1:5173`.
 Run:
 
 ```powershell
-cd D:\inventory\frontend
+cd D:\inventory
 npm.cmd run desktop:dev
 ```
 
@@ -52,17 +52,19 @@ This starts Vite and opens Electron after Vite is reachable.
 ## Build Windows desktop app
 
 ```powershell
-cd D:\inventory\frontend
+cd D:\inventory
 npm.cmd run desktop:build
 ```
 
 The standalone build creates:
 
-- Installer: `frontend\release-standalone\Vallalar Fast Fashion Setup 0.0.0.exe`
-- Portable executable: `frontend\release-standalone\Vallalar Fast Fashion 0.0.0.exe`
-- Unpacked application: `frontend\release-standalone\win-unpacked`
+- Installer: `release-standalone\Vallalar Fast Fashion Setup 0.0.0.exe`
+- Portable executable: `release-standalone\Vallalar Fast Fashion 0.0.0.exe`
+- Unpacked application: `release-standalone\win-unpacked`
 
 The installer installs no Docker or database service. It includes the frontend, Express backend, SQLite driver, and local database initialization.
+
+See [Installation and Update Guide](docs/INSTALLATION_AND_UPDATES.md) for setup, backup, restore, uninstall, and rollback steps.
 
 ## Backend development
 
@@ -80,6 +82,15 @@ Backend scripts include:
 - `npm.cmd run db:seed` - Seed database records
 
 The Docker container runs migrations and seeds automatically.
+
+## Database backup and restore
+
+```powershell
+npm.cmd run db:backup
+npm.cmd run db:restore -- -BackupFile D:\backups\inventory-20261221.sql
+```
+
+Restore requires typing `RESTORE` and is intentionally confirmation-gated.
 
 ## Checks
 

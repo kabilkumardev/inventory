@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { Op, Transaction, WhereOptions } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, requirePermission } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
+import { authenticate, requirePermission } from '../../middlewares/auth';
+import { validate } from '../../middlewares/validate';
 import { Product, ProductVariant, Size, StockMovement, SubCategory, sequelize } from '../../models';
 import { ApiError } from '../../utils/ApiError';
 import { adjustStock, nextBarcode } from '../inventory/stock.service';

@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { col, Op, where as sqlWhere, WhereOptions } from 'sequelize';
 import { z } from 'zod';
-import { authenticate, can, requirePermission } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
+import { authenticate, can, requirePermission } from '../../middlewares/auth';
+import { validate } from '../../middlewares/validate';
 import { Product, ProductVariant, StockMovement, User } from '../../models';
 import { MOVEMENT_REASONS } from '../../models/StockMovement';
 import { ApiError } from '../../utils/ApiError';

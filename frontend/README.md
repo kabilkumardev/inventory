@@ -22,17 +22,18 @@ VITE_API_BASE_URL=http://localhost:4000/api/v1
 Start the standalone desktop app:
 
 ```powershell
-cd D:\inventory\frontend
+cd D:\inventory
 npm.cmd run desktop:dev
 ```
 
 ## Build Windows app
 
 ```powershell
+cd D:\inventory
 npm.cmd run desktop:build
 ```
 
-Generated installer and executable files are written to `release-standalone`.
+Generated installer and executable files are written to the root `release-standalone` directory.
 
 The standalone build bundles the frontend and Express backend. It creates a SQLite database in the Windows user-data directory and does not require Docker or Node.js at runtime.
 
