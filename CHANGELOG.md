@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.1] - 2026-12-21
+
+
+### Added
+
+- Desktop build artifacts generated in `release-standalone/0.0.1/`.
+- Installer and portable executable use version 0.0.1.
+
+# Changelog
+
 ## 2026-12-21 - Desktop structure and branding readiness
 
 ### Added

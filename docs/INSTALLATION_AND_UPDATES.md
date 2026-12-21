@@ -12,7 +12,7 @@
 
 1. Start the installer:
 
-   `Vallalar Fast Fashion Setup 0.0.0.exe`
+   `release-standalone\<version>\Vallalar Fast Fashion Setup <version>.exe`
 
 2. Choose the installation directory.
 3. Complete the installation.
@@ -22,7 +22,7 @@ The app starts its bundled Express backend and local SQLite database automatical
 
 ### Portable installation
 
-1. Copy `Vallalar Fast Fashion 0.0.0.exe` to a folder or USB drive.
+1. Copy `release-standalone\<version>\Vallalar Fast Fashion <version>.exe` to a folder or USB drive.
 2. Run the executable.
 3. Keep the executable in place when using the app.
 

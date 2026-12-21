@@ -80,6 +80,16 @@ export async function setStock(
 export async function nextBarcode(transaction: Transaction, taken: Set<string> = new Set()): Promise<string> {
   for (;;) {
     const isSqlite = sequelize.getDialect() === 'sqlite';
+    if (isSqlite) {
+      await sequelize.query(
+        "CREATE TABLE IF NOT EXISTS sequences (name TEXT PRIMARY KEY, value INTEGER NOT NULL)",
+        { transaction },
+      );
+      await sequelize.query(
+        "INSERT OR IGNORE INTO sequences (name, value) VALUES ('barcode', 10000000)",
+        { transaction },
+      );
+    }
     const [row] = await sequelize.query<{ value: string }>(
       "SELECT value FROM sequences WHERE name = 'barcode'",
       { type: QueryTypes.SELECT, transaction },

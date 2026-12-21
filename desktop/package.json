@@ -1,14 +1,18 @@
 {
   "name": "vallalar-fast-fashion-desktop",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Vallalar Fast Fashion desktop application",
   "author": "Vallalar Fast Fashion",
   "main": "src/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"npm --prefix ../frontend run dev\" \"wait-on http://127.0.0.1:5173 && electron . --dev\"",
-    "build": "npm --prefix ../frontend run build && npm --prefix ../backend run build && electron-builder --win",
-    "build:portable": "npm --prefix ../frontend run build && npm --prefix ../backend run build && electron-builder --win portable"
+    "build": "node scripts/build.cjs",
+    "build:patch": "node scripts/build.cjs patch",
+    "build:minor": "node scripts/build.cjs minor",
+    "build:major": "node scripts/build.cjs major",
+    "build:portable": "node scripts/build.cjs patch portable",
+    "version:preview": "node scripts/build.cjs --dry-run"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

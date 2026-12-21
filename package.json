@@ -4,6 +4,10 @@
   "scripts": {
     "desktop:dev": "npm --prefix desktop run dev",
     "desktop:build": "npm --prefix desktop run build",
+    "desktop:build:patch": "npm --prefix desktop run build:patch",
+    "desktop:build:minor": "npm --prefix desktop run build:minor",
+    "desktop:build:major": "npm --prefix desktop run build:major",
+    "desktop:version": "npm --prefix desktop run version:preview",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
     "backend:dev": "npm --prefix backend run dev",

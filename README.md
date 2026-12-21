@@ -58,9 +58,13 @@ npm.cmd run desktop:build
 
 The standalone build creates:
 
-- Installer: `release-standalone\Vallalar Fast Fashion Setup 0.0.0.exe`
-- Portable executable: `release-standalone\Vallalar Fast Fashion 0.0.0.exe`
-- Unpacked application: `release-standalone\win-unpacked`
+- Installer: `release-standalone\<version>\Vallalar Fast Fashion Setup <version>.exe`
+- Portable executable: `release-standalone\<version>\Vallalar Fast Fashion <version>.exe`
+- Unpacked application: `release-standalone\<version>\win-unpacked`
+
+Each build increments the patch version (for example, `0.0.0` to `0.0.1`). Use
+`npm run desktop:build:minor` or `npm run desktop:build:major` for the other
+semantic-version increments. The build also creates a dated entry in `CHANGELOG.md`.
 
 The installer installs no Docker or database service. It includes the frontend, Express backend, SQLite driver, and local database initialization.
 

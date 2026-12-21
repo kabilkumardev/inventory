@@ -36,6 +36,8 @@ bower_components
 
 # Compiled binary addons (https://nodejs.org/api/addons.html)
 build/Release
+/release-standalone/
+/release-standalone/*/
 
 # Dependency directories
 node_modules/
@@ -168,4 +170,3 @@ frontend/.webpack/
 *.nsis.7z
 *.sqlite
 desktop/node_modules/
-release-standalone/
